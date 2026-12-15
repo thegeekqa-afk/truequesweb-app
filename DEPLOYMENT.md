@@ -1,127 +1,115 @@
-# Despliegue en Hostinger (plan Business, desde GitHub)
+# Despliegue en Hostinger (Web Apps Hosting, plan Business, desde GitHub)
 
-Guía para desplegar Truequesweb en un hosting compartido de Hostinger (plan Business),
-usando el repo privado de GitHub: `https://github.com/thegeekqa-afk/truequesweb-app`.
+Guía para desplegar Truequesweb usando el sistema de **Web Apps Hosting** de Hostinger
+(detecta el framework automáticamente y hace auto-deploy en cada push a GitHub), con
+el repo privado `https://github.com/thegeekqa-afk/truequesweb-app`.
 
 ## Arquitectura
 
-El hosting compartido de Hostinger solo permite **una app Node.js por dominio/subdominio**
-(gestionada por su panel, sin PM2/Nginx propios). Por eso el backend y el frontend se
-despliegan por separado:
+Hostinger exige **una "Web App" por sitio/dominio**, cada una apuntando a una carpeta
+(`Root directory`) del repo. Como este es un monorepo con `frontend/` y `backend/`
+separados, se crean **dos Web Apps independientes** desde el mismo repositorio:
 
-| Parte | Dónde vive | Cómo se despliega |
-|---|---|---|
-| Frontend (React/Vite, estático) | `https://truequesweb.geekqa.net` (dominio principal, `public_html`) | GitHub Actions compila y sube `frontend/dist/` por FTPS en cada push |
-| Backend (API Next.js) | `https://api.truequesweb.geekqa.net` (subdominio, Node.js App de hPanel) | Git deploy de hPanel (clona/actualiza el repo) + script de build |
-| Base de datos | MySQL de hPanel | Se crea una vez en el panel |
+| Parte | Root directory | Framework detectado | Dominio |
+|---|---|---|---|
+| Frontend (Vite + React) | `frontend` | Vite | `https://truequesweb.geekqa.net` |
+| Backend (API Next.js) | `backend` | Next.js | `https://api.truequesweb.geekqa.net` (subdominio) |
+
+La base de datos sigue siendo un MySQL normal de hPanel (esto no cambió).
 
 Como quedan en dominios distintos, el frontend llama a la API por **URL absoluta**
 (`VITE_API_URL`) y el backend solo acepta peticiones de ese origen (`CORS_ORIGIN`) —
-ya están soportados en el código (ver `backend/next.config.mjs`, `frontend/src/lib/apiClient.ts`).
+ya soportado en el código (`backend/next.config.mjs`, `frontend/src/lib/apiClient.ts`).
 
 ## Requisitos previos
 
-- Plan Hostinger Business activo, con el dominio `geekqa.net` ya agregado.
-- Acceso a hPanel.
-- El repo `thegeekqa-afk/truequesweb-app` (ya está creado y con el código subido).
+- Plan Hostinger Business con **Web Apps Hosting** habilitado (lo que ya tienes).
+- El dominio `geekqa.net` agregado en hPanel.
+- Repo `thegeekqa-afk/truequesweb-app` (ya existe, con el código subido).
 
 ## Paso 1 — Base de datos MySQL
 
-En hPanel → **Bases de datos → Bases de datos MySQL**:
-1. Crea una base de datos (anota el nombre completo, suele llevar un prefijo tipo `u123456789_`).
-2. Crea un usuario y contraseña para esa base, con todos los privilegios sobre ella.
-3. Anota el **host** que te muestre el panel (normalmente `localhost`).
+hPanel → **Bases de datos → Bases de datos MySQL**:
+1. Crea una base (anota el nombre completo, suele llevar prefijo tipo `u123456789_`).
+2. Crea un usuario con todos los privilegios sobre esa base.
+3. Anota el **host** que muestre el panel (normalmente `localhost`).
 
 ## Paso 2 — Subdominio para la API
 
-En hPanel → **Dominios → Subdominios**, crea `api.truequesweb.geekqa.net` apuntando
-a una carpeta nueva, por ejemplo `domains/geekqa.net/api.truequesweb/`.
+Antes de crear la Web App del backend, crea el subdominio como su propio sitio:
+hPanel → **Dominios → Subdominios** → crea `api.truequesweb.geekqa.net`. (Hostinger
+requiere que un subdominio exista como sitio propio antes de enlazarle una Web App,
+no se puede apuntar a una subcarpeta.)
 
-## Paso 3 — Node.js App (backend)
+## Paso 3 — Web App del backend (API)
 
-En hPanel → **Avanzado → Node.js**:
-1. Crear aplicación.
-2. **Dominio**: `api.truequesweb.geekqa.net`.
-3. **Raíz de la aplicación**: la carpeta del subdominio del paso 2, apuntando al subdirectorio `backend` del repo una vez clonado (ej. `domains/geekqa.net/api.truequesweb/backend`).
-4. **Versión de Node**: 20.x.
-5. **Archivo de arranque (startup file)**: `server.js`.
-6. **Variables de entorno**: copia `backend/.env.production.example` y completa con los datos reales:
+hPanel → **Sitios web → Crear sitio → Web App → Importar repositorio de Git**:
+1. Autoriza el acceso a GitHub y elige `thegeekqa-afk/truequesweb-app`, rama `master`.
+2. **Root directory**: `backend`.
+3. **Framework**: debería detectar `Next.js` solo. Si no, selecciónalo a mano.
+4. **Build command** — reemplázalo por esta cadena completa (hace falta correr Prisma antes del build):
+   ```
+   npm install && npx prisma generate && npx prisma migrate deploy && npm run db:seed:prod && npm run build
+   ```
+5. **Entry file / start command**: deja el que Next.js detecte por defecto. Si el panel
+   pide un archivo de entrada manual (puede pasar porque este backend es solo API, sin
+   páginas), usa `server.js` — ya está incluido en el repo para ese caso.
+6. **Variables de entorno** (sección "Build and output settings" → Add): copia los
+   valores de `backend/.env.production.example` con datos reales:
    - `DATABASE_URL` (del paso 1)
-   - `JWT_SECRET` (genera uno nuevo, no reutilices el de desarrollo)
+   - `JWT_SECRET` (genera uno nuevo, distinto al de desarrollo)
    - `CORS_ORIGIN=https://truequesweb.geekqa.net`
    - `PUBLIC_BACKEND_URL=https://api.truequesweb.geekqa.net`
+7. **Conectar dominio**: `api.truequesweb.geekqa.net` (el subdominio del paso 2).
+8. Guarda y despliega. Revisa el log de build.
 
-Hostinger suele dejar cargar estas variables pegando el contenido del `.env` directamente
-en la sección "Variables de entorno" de la app Node.js, o subiendo un archivo `.env` por
-el administrador de archivos/SSH a la raíz de la app — usa lo que te ofrezca tu panel.
+`npm run db:seed:prod` solo siembra ciudades/categorías (idempotente, seguro en cada
+deploy) — nunca crea cuentas, a diferencia de `npm run db:seed` que es solo para desarrollo.
 
-## Paso 4 — Conectar el repositorio (Git deploy)
+## Paso 4 — Web App del frontend
 
-En hPanel → **Avanzado → Git**:
-1. Agregar repositorio: `git@github.com:thegeekqa-afk/truequesweb-app.git`, rama `master`.
-2. hPanel genera una clave SSH pública propia de este hosting — cópiala.
-3. En GitHub: `Settings → Deploy keys` del repo → **Add deploy key**, pega la clave (solo lectura, no hace falta "Allow write access").
-4. **Ruta de despliegue**: la misma carpeta del subdominio (`domains/geekqa.net/api.truequesweb/`).
-5. **Script de despliegue**: `backend/deploy/post-deploy.sh` (instala dependencias, genera Prisma, aplica migraciones, siembra ciudades/categorías y compila — ver ese archivo).
+Repite el asistente, esta vez:
+1. Mismo repositorio, misma rama.
+2. **Root directory**: `frontend`.
+3. **Framework**: `Vite` (autodetectado).
+4. **Build command**: el que proponga por defecto (`npm install && npm run build`) está bien.
+5. **Output directory**: `dist` (autodetectado).
+6. **Variables de entorno**: agrega `VITE_API_URL=https://api.truequesweb.geekqa.net/api`.
+   Importante: por ser una variable `VITE_*`, se incorpora en el build — si la cambias
+   después hace falta un redeploy, no solo reiniciar.
+7. **Conectar dominio**: `truequesweb.geekqa.net`.
+8. Guarda y despliega.
 
-## Paso 5 — Primer despliegue
+## Paso 5 — Auto-deploy
 
-1. En el panel de Git, pulsa **Desplegar** (primer clone + corre el script).
-2. Revisa el log del script: debe terminar con "Compilando Next.js" sin errores.
-3. En **Avanzado → Node.js**, reinicia la aplicación.
-4. Prueba: `https://api.truequesweb.geekqa.net/api/categories` debe devolver el JSON de categorías.
+A partir de aquí, **cada `git push` a `master` dispara un build y deploy automático**
+en ambas Web Apps (Hostinger detecta qué cambió). No hace falta ningún paso manual
+adicional ni GitHub Actions.
 
-## Paso 6 — Frontend
+## Paso 6 — SSL
 
-### Opción recomendada: GitHub Actions (automático en cada push)
-
-Ya existe `.github/workflows/deploy-frontend.yml`. Solo falta configurar los secretos
-en GitHub → `Settings → Secrets and variables → Actions` del repo:
-
-| Secret | Valor |
-|---|---|
-| `FTP_SERVER` | Host FTP de hPanel (hPanel → Archivos → Cuentas FTP) |
-| `FTP_USERNAME` | Usuario FTP |
-| `FTP_PASSWORD` | Contraseña FTP |
-| `FTP_SERVER_DIR` | Carpeta pública del dominio principal, normalmente `public_html/` |
-| `VITE_API_URL` | `https://api.truequesweb.geekqa.net/api` |
-
-Con eso configurado, cada `git push` a `master` que toque `frontend/` compila y sube
-automáticamente. También puedes dispararlo a mano desde la pestaña **Actions** del repo
-("Run workflow").
-
-### Alternativa manual (sin Actions)
-
-```powershell
-cd frontend
-$env:VITE_API_URL = "https://api.truequesweb.geekqa.net/api"
-npm run build
-```
-
-Sube el contenido de `frontend/dist/` (no la carpeta en sí, su contenido) a `public_html/`
-con el Administrador de archivos de hPanel o un cliente FTP.
-
-## Paso 7 — SSL
-
-En hPanel → **Seguridad → SSL**, activa el certificado gratuito tanto para
-`truequesweb.geekqa.net` como para `api.truequesweb.geekqa.net`. Hostinger lo renueva solo.
+hPanel → **Seguridad → SSL**: activa el certificado gratuito para `truequesweb.geekqa.net`
+y para `api.truequesweb.geekqa.net`. Se renueva solo.
 
 ## Verificación final
 
 - `https://truequesweb.geekqa.net` carga la app.
-- Registro/login funcionan (confirma que `VITE_API_URL` y `CORS_ORIGIN` coincidan exactamente, con `https://` y sin barra final).
+- `https://api.truequesweb.geekqa.net/api/categories` devuelve JSON (no HTML de error).
+- Registro/login funcionan — si fallan por CORS, revisa que `CORS_ORIGIN` sea exactamente
+  `https://truequesweb.geekqa.net` (sin barra final) y que `VITE_API_URL` apunte al dominio
+  correcto con `/api` al final.
 - Crear una publicación con foto: la imagen debe cargar desde `https://api.truequesweb.geekqa.net/uploads/...`.
-- `npm run db:seed:prod` solo siembra ciudades/categorías — **no** crea ningún usuario. Si quieres datos de ejemplo (usuario y publicaciones demo) en este entorno, corre `npm run db:seed` una sola vez a mano y cambia esa contraseña después, ya que es pública en el repo (`demo12345`).
-
-## Actualizar en el futuro
-
-Cada push a `master`:
-- Si tocaste `frontend/`: Actions lo despliega solo.
-- Si tocaste `backend/`: entra a hPanel → Git → **Desplegar** (vuelve a correr `post-deploy.sh`), y reinicia la app Node.js al terminar.
+- Si quieres datos de ejemplo (usuario y publicaciones demo) en este entorno, corre
+  `npm run db:seed` una sola vez a mano desde tu máquina apuntando a la base de producción
+  y cambia esa contraseña después — es pública en el repo (`demo12345`).
 
 ## Troubleshooting
 
-- **La app Node no arranca**: revisa los logs en hPanel → Avanzado → Node.js → "Ver logs". Causa típica: `DATABASE_URL` mal copiada o `npm run build` falló en el deploy anterior.
-- **CORS bloqueado en el navegador**: `CORS_ORIGIN` en el backend debe ser exactamente el origen del frontend (protocolo + dominio, sin ruta ni barra final).
-- **Las imágenes no cargan**: falta `PUBLIC_BACKEND_URL` en el `.env` de producción, o no coincide con el dominio real de la API.
-- **Error de migración de Prisma**: confirma que el usuario de MySQL tenga privilegios completos sobre esa base específica (no hace falta acceso a otras bases en este hosting).
+- **Build falla en el backend**: revisa el log — la causa más común es `DATABASE_URL`
+  mal copiada o el usuario de MySQL sin privilegios sobre esa base.
+- **CORS bloqueado en el navegador**: `CORS_ORIGIN` debe ser el origen exacto del
+  frontend (protocolo + dominio, sin ruta ni barra final).
+- **Las imágenes no cargan**: falta `PUBLIC_BACKEND_URL` en las variables del backend,
+  o no coincide con el dominio real de la API.
+- **El backend no arranca aunque el build es exitoso**: prueba fijando el "Entry file"
+  manualmente a `server.js` en la configuración de la Web App.
