@@ -36,7 +36,11 @@ export async function POST(request: Request) {
     const buffer = Buffer.from(await file.arrayBuffer());
     await writeFile(path.join(UPLOAD_DIR, filename), buffer);
 
-    return NextResponse.json({ url: `/uploads/listings/${filename}` }, { status: 201 });
+    // En dev queda relativa y el proxy de Vite la resuelve contra el backend.
+    // En producción (frontend y backend en dominios separados) se antepone
+    // PUBLIC_BACKEND_URL para que la imagen cargue desde el dominio correcto.
+    const base = process.env.PUBLIC_BACKEND_URL ?? "";
+    return NextResponse.json({ url: `${base}/uploads/listings/${filename}` }, { status: 201 });
   } catch (err) {
     return handleRouteError(err);
   }

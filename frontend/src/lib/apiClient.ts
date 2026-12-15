@@ -1,4 +1,8 @@
 const TOKEN_KEY = "truequesweb_token";
+// En dev queda relativo ("/api") y Vite lo proxea a localhost:3000.
+// En producción (frontend y backend en dominios separados) se fija
+// VITE_API_URL al momento del build, p.ej. https://api.tudominio.com/api
+const API_BASE = import.meta.env.VITE_API_URL ?? "/api";
 
 export function getToken() {
   return localStorage.getItem(TOKEN_KEY);
@@ -28,7 +32,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers.set("Content-Type", "application/json");
   }
 
-  const res = await fetch(`/api${path}`, { ...options, headers });
+  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
   const isJson = res.headers.get("content-type")?.includes("application/json");
   const data = isJson ? await res.json() : null;
 

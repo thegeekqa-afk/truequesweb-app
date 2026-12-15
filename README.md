@@ -42,4 +42,8 @@ Para detener MySQL cuando termines: `npm run db:stop`.
 
 - El frontend llama a la API vía proxy de Vite (`/api` -> `http://localhost:3000`), así que no hay problemas de CORS en desarrollo.
 - Las imágenes subidas se guardan en `backend/public/uploads/` (no se suben a git).
-- Todavía no hay remoto de GitHub configurado — el repo vive solo en local hasta que se pida explícitamente subirlo.
+- Repo: https://github.com/thegeekqa-afk/truequesweb-app (privado).
+
+## Despliegue
+
+Ver [`DEPLOYMENT.md`](./DEPLOYMENT.md) para la guía de despliegue en Hostinger (plan Business).
