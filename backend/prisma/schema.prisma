@@ -1,0 +1,234 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum ListingCondition {
+  NEW
+  LIKE_NEW
+  GOOD
+  FAIR
+}
+
+enum ListingStatus {
+  ACTIVE
+  TRADED
+  INACTIVE
+}
+
+enum ListingType {
+  ITEM
+  SERVICE
+}
+
+enum OfferKind {
+  DIRECT
+  POINTS
+  HYBRID
+}
+
+enum OfferStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum EscrowStatus {
+  NONE
+  HELD
+  RELEASED
+  REFUNDED
+}
+
+enum NotificationType {
+  WISHLIST_MATCH
+  OFFER_RECEIVED
+  OFFER_ACCEPTED
+  OFFER_REJECTED
+  MATCH_FOUND
+}
+
+model City {
+  id        String @id @default(cuid())
+  country   String
+  name      String
+  latitude  Float
+  longitude Float
+
+  users         User[]
+  listings      Listing[]
+  wishlistItems WishlistItem[]
+
+  @@unique([country, name])
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String
+  email         String    @unique
+  passwordHash  String
+  avatarUrl     String?
+  pointsBalance Int       @default(0)
+  city          City?     @relation(fields: [cityId], references: [id])
+  cityId        String?
+  createdAt     DateTime  @default(now())
+
+  listings      Listing[]
+  offersSent    Offer[]
+  pointsLedger  PointsLedgerEntry[]
+  likes         Like[]
+  wishlistItems WishlistItem[]
+  notifications Notification[]
+  chatMessages  ChatMessage[]
+
+  @@index([cityId])
+}
+
+model Category {
+  id            String         @id @default(cuid())
+  name          String
+  slug          String         @unique
+  listings      Listing[]
+  wishlistItems WishlistItem[]
+}
+
+model Listing {
+  id               String           @id @default(cuid())
+  title            String
+  description      String           @db.Text
+  listingType      ListingType      @default(ITEM)
+  condition        ListingCondition @default(GOOD)
+  durationMinutes  Int?
+  wantedExchange   String           @db.Text
+  pointsValue      Int?
+  allowDirectTrade Boolean          @default(true)
+  allowPoints      Boolean          @default(false)
+  allowHybrid      Boolean          @default(false)
+  city             City             @relation(fields: [cityId], references: [id])
+  cityId           String
+  status           ListingStatus    @default(ACTIVE)
+  owner            User             @relation(fields: [ownerId], references: [id])
+  ownerId          String
+  category         Category         @relation(fields: [categoryId], references: [id])
+  categoryId       String
+  images           ListingImage[]
+  offers           Offer[]          @relation("TargetListing")
+  offersAsCounter  Offer[]          @relation("CounterListing")
+  likes            Like[]
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@index([categoryId])
+  @@index([ownerId])
+  @@index([cityId])
+}
+
+model ListingImage {
+  id        String  @id @default(cuid())
+  url       String
+  sortOrder Int     @default(0)
+  listing   Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  listingId String
+
+  @@index([listingId])
+}
+
+model Offer {
+  id               String       @id @default(cuid())
+  message          String       @db.Text
+  kind             OfferKind    @default(DIRECT)
+  status           OfferStatus  @default(PENDING)
+  pointsAmount     Int?
+  moneyAmountCents Int?
+  escrowStatus     EscrowStatus @default(NONE)
+  listing          Listing      @relation("TargetListing", fields: [listingId], references: [id], onDelete: Cascade)
+  listingId        String
+  sender           User         @relation(fields: [senderId], references: [id])
+  senderId         String
+  counterListing   Listing?     @relation("CounterListing", fields: [counterListingId], references: [id])
+  counterListingId String?
+  createdAt        DateTime     @default(now())
+  respondedAt      DateTime?
+
+  @@index([listingId])
+  @@index([senderId])
+  @@index([counterListingId])
+}
+
+model PointsLedgerEntry {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+  amount    Int
+  reason    String
+  offerId   String?
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Like {
+  id        String   @id @default(cuid())
+  liker     User     @relation(fields: [likerId], references: [id])
+  likerId   String
+  listing   Listing  @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  listingId String
+  createdAt DateTime @default(now())
+
+  @@unique([likerId, listingId])
+  @@index([listingId])
+}
+
+model Match {
+  id           String        @id @default(cuid())
+  userAId      String
+  userBId      String
+  createdAt    DateTime      @default(now())
+  chatMessages ChatMessage[]
+
+  @@unique([userAId, userBId])
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  match     Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  matchId   String
+  sender    User     @relation(fields: [senderId], references: [id])
+  senderId  String
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+
+  @@index([matchId])
+}
+
+model WishlistItem {
+  id          String    @id @default(cuid())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  title       String
+  description String?   @db.Text
+  category    Category? @relation(fields: [categoryId], references: [id])
+  categoryId  String?
+  city        City?     @relation(fields: [cityId], references: [id])
+  cityId      String?
+  createdAt   DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  type      NotificationType
+  message   String
+  link      String?
+  read      Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  @@index([userId])
+}

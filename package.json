@@ -1,0 +1,16 @@
+{
+  "name": "truequesweb-app",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
+  "scripts": {
+    "dev": "concurrently -n backend,frontend -c blue,green \"npm:dev -w backend\" \"npm:dev -w frontend\"",
+    "db:start": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/start-mysql.ps1",
+    "db:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/stop-mysql.ps1"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}

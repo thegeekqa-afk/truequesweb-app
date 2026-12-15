@@ -1,0 +1,135 @@
+export type Category = {
+  id: string;
+  name: string;
+  slug: string;
+};
+
+export type City = {
+  id: string;
+  country: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+};
+
+export type ListingCondition = "NEW" | "LIKE_NEW" | "GOOD" | "FAIR";
+export type ListingStatus = "ACTIVE" | "TRADED" | "INACTIVE";
+export type ListingType = "ITEM" | "SERVICE";
+export type OfferKind = "DIRECT" | "POINTS" | "HYBRID";
+export type OfferStatus = "PENDING" | "ACCEPTED" | "REJECTED";
+export type EscrowStatus = "NONE" | "HELD" | "RELEASED" | "REFUNDED";
+export type NotificationType =
+  | "WISHLIST_MATCH"
+  | "OFFER_RECEIVED"
+  | "OFFER_ACCEPTED"
+  | "OFFER_REJECTED"
+  | "MATCH_FOUND";
+
+export type ListingImage = {
+  id: string;
+  url: string;
+  sortOrder: number;
+};
+
+export type ListingOwner = {
+  id: string;
+  name: string;
+};
+
+export type Listing = {
+  id: string;
+  title: string;
+  description: string;
+  listingType: ListingType;
+  condition: ListingCondition;
+  durationMinutes: number | null;
+  wantedExchange: string;
+  pointsValue: number | null;
+  allowDirectTrade: boolean;
+  allowPoints: boolean;
+  allowHybrid: boolean;
+  city: City;
+  status: ListingStatus;
+  category: Category;
+  owner: ListingOwner;
+  images: ListingImage[];
+  createdAt: string;
+  distanceKm?: number;
+};
+
+export type ListingsResponse = {
+  items: Listing[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+export type User = {
+  id: string;
+  name: string;
+  email: string;
+  city: City | null;
+  avatarUrl?: string | null;
+  pointsBalance: number;
+};
+
+export type Offer = {
+  id: string;
+  message: string;
+  kind: OfferKind;
+  status: OfferStatus;
+  pointsAmount: number | null;
+  moneyAmountCents: number | null;
+  escrowStatus: EscrowStatus;
+  createdAt: string;
+  respondedAt: string | null;
+  listing: { id: string; title: string; ownerId?: string };
+  sender?: { id: string; name: string };
+  counterListing: { id: string; title: string } | null;
+};
+
+export type PointsLedgerEntry = {
+  id: string;
+  amount: number;
+  reason: string;
+  createdAt: string;
+};
+
+export type ImpactSummary = {
+  totalCo2Kg: number;
+  itemsTraded: number;
+  breakdown: { category: string; co2Kg: number; count: number }[];
+};
+
+export type WishlistItem = {
+  id: string;
+  title: string;
+  description: string | null;
+  category: Category | null;
+  city: City | null;
+  createdAt: string;
+};
+
+export type AppNotification = {
+  id: string;
+  type: NotificationType;
+  message: string;
+  link: string | null;
+  read: boolean;
+  createdAt: string;
+};
+
+export type MatchSummary = {
+  id: string;
+  createdAt: string;
+  otherUser: { id: string; name: string };
+  lastMessage: ChatMessage | null;
+};
+
+export type ChatMessage = {
+  id: string;
+  matchId: string;
+  senderId: string;
+  content: string;
+  createdAt: string;
+};
