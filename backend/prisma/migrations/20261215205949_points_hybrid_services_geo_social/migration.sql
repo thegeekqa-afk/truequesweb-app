@@ -7,7 +7,7 @@
 
 */
 -- AlterTable
-ALTER TABLE `listing` DROP COLUMN `city`,
+ALTER TABLE `Listing` DROP COLUMN `city`,
     ADD COLUMN `allowDirectTrade` BOOLEAN NOT NULL DEFAULT true,
     ADD COLUMN `allowHybrid` BOOLEAN NOT NULL DEFAULT false,
     ADD COLUMN `allowPoints` BOOLEAN NOT NULL DEFAULT false,
@@ -17,7 +17,7 @@ ALTER TABLE `listing` DROP COLUMN `city`,
     ADD COLUMN `pointsValue` INTEGER NULL;
 
 -- AlterTable
-ALTER TABLE `offer` ADD COLUMN `counterListingId` VARCHAR(191) NULL,
+ALTER TABLE `Offer` ADD COLUMN `counterListingId` VARCHAR(191) NULL,
     ADD COLUMN `escrowStatus` ENUM('NONE', 'HELD', 'RELEASED', 'REFUNDED') NOT NULL DEFAULT 'NONE',
     ADD COLUMN `kind` ENUM('DIRECT', 'POINTS', 'HYBRID') NOT NULL DEFAULT 'DIRECT',
     ADD COLUMN `moneyAmountCents` INTEGER NULL,
@@ -25,7 +25,7 @@ ALTER TABLE `offer` ADD COLUMN `counterListingId` VARCHAR(191) NULL,
     ADD COLUMN `respondedAt` DATETIME(3) NULL;
 
 -- AlterTable
-ALTER TABLE `user` DROP COLUMN `city`,
+ALTER TABLE `User` DROP COLUMN `city`,
     ADD COLUMN `cityId` VARCHAR(191) NULL,
     ADD COLUMN `pointsBalance` INTEGER NOT NULL DEFAULT 0;
 

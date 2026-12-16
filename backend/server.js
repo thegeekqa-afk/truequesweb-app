@@ -31,7 +31,7 @@ if (!process.env.DATABASE_URL || !process.env.DATABASE_URL.startsWith("mysql://"
 // con "npx"): en el runtime de Hostinger "npx" puede no estar en el PATH. La
 // salida se reenvía por console.* para que aparezca en los logs del panel
 // (que ignora lo escrito directo a stdout/stderr por procesos hijos).
-function runNodeCli(label, cliPath, args) {
+function runNodeCli(label, cliPath, args, { allowFail = false } = {}) {
   console.log(label);
   const result = spawnSync(process.execPath, [cliPath, ...args], {
     cwd: __dirname,
@@ -41,16 +41,32 @@ function runNodeCli(label, cliPath, args) {
   for (const line of `${result.stdout || ""}`.split("\n").filter(Boolean)) console.log(line);
   for (const line of `${result.stderr || ""}`.split("\n").filter(Boolean)) console.error(line);
   if (result.error || result.status !== 0) {
+    if (allowFail) return false;
     console.error(
       `Falló al arrancar (${label}):`,
       result.error ? result.error.message : `código de salida ${result.status}`
     );
     process.exit(1);
   }
+  return true;
 }
 
 const prismaCli = path.join(path.dirname(require.resolve("prisma/package.json")), "build/index.js");
 const tsxCli = require.resolve("tsx/cli");
+
+// Recuperación puntual: esta migración tenía nombres de tabla en minúsculas
+// (`listing`, `offer`, `user`). En MySQL de Windows da igual, pero en Linux
+// (Hostinger) los nombres distinguen mayúsculas y falló en su PRIMERA sentencia,
+// así que no llegó a aplicar nada. Prisma la dejó marcada como fallida (P3009)
+// y no reintenta. Ya está corregida; esto la marca como "rolled back" para que
+// "migrate deploy" la vuelva a aplicar. Si no está en estado fallido (caso
+// normal), Prisma lo rechaza y lo ignoramos. Se puede borrar una vez aplicada.
+runNodeCli(
+  "Revisando migración fallida previa (20261215205949)...",
+  prismaCli,
+  ["migrate", "resolve", "--rolled-back", "20261215205949_points_hybrid_services_geo_social"],
+  { allowFail: true }
+);
 
 runNodeCli("Aplicando migraciones de Prisma...", prismaCli, ["migrate", "deploy"]);
 runNodeCli("Sembrando datos de referencia (ciudades/categorías)...", tsxCli, [
