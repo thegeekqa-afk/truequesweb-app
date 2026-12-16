@@ -1,0 +1,211 @@
+# Integración continua de Truequesweb.
+#
+# Cada push (a cualquier rama; los checks también aparecen en su PR) corre
+# solo lo que el cambio puede romper. En master se compara contra el commit
+# anterior; en otras ramas, contra master (todo lo que cambió la rama):
+#
+#   área cambiada                  -> jobs que corren
+#   backend/**                     -> unit backend, build, API, UI
+#   frontend/**                    -> unit frontend, build, UI
+#   tests/api/**                   -> build, API
+#   tests/e2e/**                   -> build, UI
+#   tests/support, config de tests -> build, API, UI
+#   package.json / lockfile raíz,
+#   .github/**                     -> todo
+#
+# "workflow_dispatch" (manual) corre todo. El job final "CI" resume el
+# resultado y es el que conviene marcar como obligatorio en la protección de
+# la rama master.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: "22"
+  # Hostinger compila sin estas variables; el build de CI hace lo mismo.
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  changes:
+    name: Detectar áreas impactadas
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.areas.outputs.backend }}
+      frontend: ${{ steps.areas.outputs.frontend }}
+      api: ${{ steps.areas.outputs.api }}
+      ui: ${{ steps.areas.outputs.ui }}
+      build: ${{ steps.areas.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        if: github.event_name != 'workflow_dispatch'
+        with:
+          filters: |
+            shared:
+              - 'package.json'
+              - 'package-lock.json'
+              - '.github/workflows/ci.yml'
+            backend:
+              - 'backend/**'
+            frontend:
+              - 'frontend/**'
+            tests_shared:
+              - 'tests/support/**'
+              - 'tests/playwright.config.ts'
+              - 'tests/package.json'
+              - 'tests/package-lock.json'
+              - 'tests/tsconfig.json'
+            tests_api:
+              - 'tests/api/**'
+            tests_ui:
+              - 'tests/e2e/**'
+      - name: Resolver qué corre
+        id: areas
+        env:
+          ALL: ${{ github.event_name == 'workflow_dispatch' }}
+          SHARED: ${{ steps.filter.outputs.shared == 'true' }}
+          BACKEND: ${{ steps.filter.outputs.backend == 'true' }}
+          FRONTEND: ${{ steps.filter.outputs.frontend == 'true' }}
+          TESTS_SHARED: ${{ steps.filter.outputs.tests_shared == 'true' }}
+          TESTS_API: ${{ steps.filter.outputs.tests_api == 'true' }}
+          TESTS_UI: ${{ steps.filter.outputs.tests_ui == 'true' }}
+        run: |
+          any() { for v in "$@"; do [ "$v" = "true" ] && { echo true; return; }; done; echo false; }
+          backend=$(any "$ALL" "$SHARED" "$BACKEND")
+          frontend=$(any "$ALL" "$SHARED" "$FRONTEND")
+          api=$(any "$backend" "$TESTS_SHARED" "$TESTS_API")
+          ui=$(any "$backend" "$frontend" "$TESTS_SHARED" "$TESTS_UI")
+          build=$(any "$api" "$ui")
+          {
+            echo "backend=$backend"; echo "frontend=$frontend"
+            echo "api=$api"; echo "ui=$ui"; echo "build=$build"
+          } | tee -a "$GITHUB_OUTPUT"
+          {
+            echo "### Áreas impactadas"
+            echo "| Suite | Corre |"; echo "|---|---|"
+            echo "| Unitarias backend | $backend |"; echo "| Unitarias frontend | $frontend |"
+            echo "| API | $api |"; echo "| UI smoke | $ui |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  backend-unit:
+    name: Unitarias backend
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Generar cliente de Prisma
+        run: node backend/scripts/generate-prisma-client.js
+      - name: Typecheck
+        run: npm run typecheck -w backend
+      - name: Vitest + cobertura
+        run: npm run test:coverage -w backend
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: backend-unit-report
+          path: backend/reports/
+          retention-days: 14
+
+  frontend-unit:
+    name: Unitarias frontend
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Typecheck
+        run: npm run typecheck -w frontend
+      - name: Vitest + cobertura
+        run: npm run test:coverage -w frontend
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: frontend-unit-report
+          path: frontend/reports/
+          retention-days: 14
+
+  build:
+    name: Build de producción
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      # Mismo comando que corre Hostinger. Sin DATABASE_URL, migrate-and-seed se omite.
+      - name: npm run build
+        run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-build
+          include-hidden-files: true
+          retention-days: 3
+          path: |
+            backend/.next/
+            !backend/.next/cache/
+            backend/public/index.html
+            backend/public/assets/
+
+  api-tests:
+    name: Pruebas de API
+    needs: [changes, build]
+    if: needs.changes.outputs.api == 'true'
+    uses: ./.github/workflows/playwright.yml
+    with:
+      project: api
+      report-name: api-report
+
+  ui-smoke:
+    name: Smoke de UI
+    needs: [changes, build]
+    if: needs.changes.outputs.ui == 'true'
+    uses: ./.github/workflows/playwright.yml
+    with:
+      project: ui-chromium
+      report-name: ui-smoke-report
+      install-browser: true
+
+  ci-status:
+    name: CI
+    if: always()
+    needs: [changes, backend-unit, frontend-unit, build, api-tests, ui-smoke]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resultado
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          if echo "$RESULTS" | jq -e 'to_entries | any(.value.result == "failure" or .value.result == "cancelled")' > /dev/null; then
+            echo "::error::Alguna suite falló"
+            exit 1
+          fi

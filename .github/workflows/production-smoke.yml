@@ -1,0 +1,63 @@
+# Smoke post-deploy contra producción (solo pruebas @readonly: no crean datos).
+#
+# Hostinger despliega solo al recibir el push a master, así que este workflow
+# espera a que el CI de master termine bien, da tiempo al deploy y verifica el
+# sitio publicado. También corre a diario y a mano.
+name: Production smoke
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [master]
+  schedule:
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-smoke
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: Smoke de producción
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: "true"
+      BASE_URL: ${{ vars.PRODUCTION_URL || 'https://truequesweb.geekqa.net' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+      - run: npm ci --prefix tests
+      - working-directory: tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Esperar a que termine el deploy de Hostinger
+        if: github.event_name == 'workflow_run'
+        run: |
+          sleep 180
+          for i in $(seq 1 30); do
+            curl -fsS -o /dev/null "$BASE_URL/api/categories" && exit 0
+            sleep 10
+          done
+          echo "::error::$BASE_URL no responde"; exit 1
+
+      - name: Playwright @readonly
+        working-directory: tests
+        run: npx playwright test --grep @readonly
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: production-smoke-report
+          path: tests/reports/
+          retention-days: 14

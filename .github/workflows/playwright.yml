@@ -1,0 +1,88 @@
+# Workflow reutilizable: levanta MySQL, migra, siembra datos de referencia,
+# arranca el build de producción (artefacto "app-build") y corre un proyecto
+# de Playwright (api o ui-chromium).
+name: Playwright
+
+on:
+  workflow_call:
+    inputs:
+      project:
+        description: Proyecto de Playwright (api | ui-chromium)
+        type: string
+        required: true
+      report-name:
+        type: string
+        required: true
+      install-browser:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    name: ${{ inputs.project }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root
+          MYSQL_DATABASE: truequesweb_ci
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-root"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    env:
+      CI: "true"
+      DATABASE_URL: mysql://root:ci-root@127.0.0.1:3306/truequesweb_ci
+      UPLOADS_DIR: ${{ github.workspace }}/.ci-uploads
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            tests/package-lock.json
+
+      - name: Secreto JWT efímero
+        run: echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+
+      - name: Instalar dependencias de la app
+        run: npm ci
+      - name: Instalar dependencias de pruebas
+        run: npm ci --prefix tests
+      - name: Typecheck de las pruebas
+        run: npm run typecheck --prefix tests
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-build
+          path: backend
+
+      - name: Base de datos (migraciones + datos de referencia)
+        run: |
+          node backend/scripts/generate-prisma-client.js
+          npm run db:migrate:deploy -w backend
+          npm run db:seed:prod -w backend
+
+      - name: Navegador
+        if: inputs.install-browser
+        working-directory: tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Playwright (${{ inputs.project }})
+        working-directory: tests
+        run: npx playwright test --project=${{ inputs.project }}
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: ${{ inputs.report-name }}
+          path: tests/reports/
+          retention-days: 14

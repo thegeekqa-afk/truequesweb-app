@@ -28,3 +28,9 @@ backend/prisma/*.db
 .DS_Store
 *.log
 npm-debug.log*
+
+# reportes de pruebas (unitarias, API, UI)
+backend/reports/
+frontend/reports/
+tests/reports/
+tests/playwright/.cache/

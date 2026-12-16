@@ -11,7 +11,11 @@
     "postinstall": "node scripts/postinstall.js",
     "build:production": "npm run build -w frontend && npm run copy:frontend -w backend && npm run build:production -w backend",
     "db:start": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/start-mysql.ps1",
-    "db:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/stop-mysql.ps1"
+    "db:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/stop-mysql.ps1",
+    "test": "npm run test:unit && npm run test:e2e",
+    "test:unit": "npm run test -w backend && npm run test -w frontend",
+    "test:e2e": "npm test --prefix tests",
+    "typecheck": "npm run typecheck -w backend && npm run typecheck -w frontend"
   },
   "devDependencies": {
     "concurrently": "^9.1.0"

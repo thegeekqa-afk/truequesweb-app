@@ -1,0 +1,19 @@
+{
+  "name": "truequesweb-tests",
+  "private": true,
+  "description": "Pruebas de API y smoke de UI (Playwright). Paquete aparte, fuera de los workspaces, para no instalar Playwright en el build de producción.",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:api": "playwright test --project=api",
+    "test:ui": "playwright test --project=ui-chromium",
+    "test:readonly": "playwright test --grep @readonly",
+    "typecheck": "tsc --noEmit",
+    "report": "playwright show-report reports/html"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
+  }
+}
