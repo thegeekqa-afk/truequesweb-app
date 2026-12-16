@@ -1,28 +1,25 @@
 import { Link } from "react-router-dom";
-import { MapPin, ImageOff, Clock, Coins } from "lucide-react";
+import { Clock, Coins, UserRound } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { CONDITION_LABELS } from "@/lib/utils";
+import { CountryFlag } from "@/components/CountryFlag";
+import { ListingImage } from "@/components/ListingImage";
+import { ConditionStars } from "@/components/StarRating";
+import { listingPlace } from "@/lib/utils";
 import type { Listing } from "@/types";
 
 export function ListingCard({ listing }: { listing: Listing }) {
-  const cover = listing.images[0]?.url;
+  const place = listingPlace(listing);
 
   return (
     <Link to={`/catalogo/${listing.id}`} className="group block">
       <Card className="h-full overflow-hidden transition-all duration-300 group-hover:-translate-y-1.5 group-hover:border-brand-400/40 group-hover:shadow-glow">
         <div className="aspect-[4/3] w-full overflow-hidden bg-ink-700">
-          {cover ? (
-            <img
-              src={cover}
-              alt={listing.title}
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center text-neutral-600">
-              <ImageOff className="h-8 w-8" />
-            </div>
-          )}
+          <ListingImage
+            src={listing.images[0]?.url}
+            alt={listing.title}
+            className="transition-transform duration-500 group-hover:scale-110"
+          />
         </div>
         <CardContent>
           <div className="mb-2 flex flex-wrap gap-1.5">
@@ -44,13 +41,24 @@ export function ListingCard({ listing }: { listing: Listing }) {
             {listing.title}
           </h3>
           <p className="mt-1 line-clamp-2 text-sm text-neutral-400">{listing.description}</p>
-          <div className="mt-3 flex items-center justify-between text-xs text-neutral-500">
-            <span>{listing.listingType === "SERVICE" ? "Servicio" : CONDITION_LABELS[listing.condition]}</span>
-            <span className="flex items-center gap-1">
-              <MapPin className="h-3 w-3" />
-              {listing.city.name}
-              {typeof listing.distanceKm === "number" && ` · ${listing.distanceKm} km`}
+
+          <div className="mt-3 flex items-center justify-between gap-2 text-xs text-neutral-500">
+            {listing.listingType === "SERVICE" ? (
+              <span>Servicio</span>
+            ) : (
+              <ConditionStars condition={listing.condition} />
+            )}
+            <span className="flex min-w-0 items-center gap-1.5">
+              <CountryFlag country={place.country} />
+              <span className="truncate">
+                {place.city}
+                {typeof listing.distanceKm === "number" && ` · ${listing.distanceKm} km`}
+              </span>
             </span>
+          </div>
+          <div className="mt-2 flex items-center gap-1.5 border-t border-white/5 pt-2 text-xs text-neutral-400">
+            <UserRound className="h-3.5 w-3.5" />
+            <span className="truncate">{listing.owner.name}</span>
           </div>
         </CardContent>
       </Card>

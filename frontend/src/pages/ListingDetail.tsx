@@ -1,17 +1,21 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { MapPin, ImageOff, Heart, Clock, Coins } from "lucide-react";
+import { Heart, Clock, Coins } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { PointsBadge } from "@/components/PointsBadge";
+import { CountryFlag } from "@/components/CountryFlag";
+import { ListingImage } from "@/components/ListingImage";
+import { MatchCelebration, type CelebrationMatch } from "@/components/MatchCelebration";
+import { ConditionStars } from "@/components/StarRating";
 import { api, ApiError } from "@/lib/apiClient";
 import { useAuth } from "@/lib/authContext";
-import { CONDITION_LABELS, cn } from "@/lib/utils";
-import type { Listing, OfferKind } from "@/types";
+import { cn, listingPlace } from "@/lib/utils";
+import type { LikeResponse, Listing, OfferKind } from "@/types";
 
 export function ListingDetail() {
   const { id } = useParams<{ id: string }>();
@@ -29,6 +33,7 @@ export function ListingDetail() {
 
   const [liked, setLiked] = useState(false);
   const [matched, setMatched] = useState(false);
+  const [celebration, setCelebration] = useState<CelebrationMatch | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -59,11 +64,10 @@ export function ListingDetail() {
   async function handleLike() {
     if (!user || !listing) return;
     try {
-      const res = await api.post<{ liked: boolean; matched: boolean }>("/likes", {
-        listingId: listing.id,
-      });
+      const res = await api.post<LikeResponse>("/likes", { listingId: listing.id });
       setLiked(res.liked);
       setMatched(res.matched);
+      if (res.newMatch && res.match) setCelebration(res.match);
     } catch {
       // ignore
     }
@@ -102,14 +106,9 @@ export function ListingDetail() {
       transition={{ duration: 0.4 }}
       className="mx-auto max-w-4xl px-4 py-10"
     >
+      <MatchCelebration match={celebration} onClose={() => setCelebration(null)} />
       <div className="relative aspect-[16/9] w-full overflow-hidden rounded-2xl border border-white/10 bg-ink-700">
-        {cover ? (
-          <img src={cover} alt={listing.title} className="h-full w-full object-cover" />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center text-neutral-600">
-            <ImageOff className="h-12 w-12" />
-          </div>
-        )}
+        <ListingImage src={cover} alt={listing.title} iconClassName="h-12 w-12" />
         {!isOwner && user && (
           <button
             onClick={handleLike}
@@ -153,12 +152,14 @@ export function ListingDetail() {
           </div>
           <h1 className="text-2xl font-semibold text-white">{listing.title}</h1>
           <div className="mt-1 flex items-center gap-3 text-sm text-neutral-400">
-            <span>
-              {listing.listingType === "SERVICE" ? "Servicio" : CONDITION_LABELS[listing.condition]}
-            </span>
-            <span className="flex items-center gap-1">
-              <MapPin className="h-3.5 w-3.5" />
-              {listing.city.name}, {listing.city.country}
+            {listing.listingType === "SERVICE" ? (
+              <span>Servicio</span>
+            ) : (
+              <ConditionStars condition={listing.condition} />
+            )}
+            <span className="flex items-center gap-1.5">
+              <CountryFlag country={listingPlace(listing).country} />
+              {listingPlace(listing).city}, {listingPlace(listing).country}
             </span>
           </div>
         </div>

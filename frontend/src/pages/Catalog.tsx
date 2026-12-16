@@ -85,16 +85,18 @@ export function Catalog() {
           ))}
         </div>
 
-        <div className="relative max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500" />
-          <Input
-            placeholder="Buscar publicaciones..."
-            className="pl-9"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="relative flex-1 sm:max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-500" />
+            <Input
+              placeholder="Buscar publicaciones..."
+              className="pl-9"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+          <CategoryFilter categories={categories} active={activeCategory} onChange={setActiveCategory} />
         </div>
-        <CategoryFilter categories={categories} active={activeCategory} onChange={setActiveCategory} />
         <DistanceFilter
           active={distanceActive}
           cityId={refCityId}

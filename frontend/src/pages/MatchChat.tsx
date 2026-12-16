@@ -7,13 +7,20 @@ import { Input } from "@/components/ui/input";
 import { api } from "@/lib/apiClient";
 import { useAuth } from "@/lib/authContext";
 import { cn } from "@/lib/utils";
-import type { ChatMessage } from "@/types";
+import { MatchItemsBanner } from "@/components/MatchItems";
+import type { ChatMessage, MatchDetail } from "@/types";
 
 export function MatchChat() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [text, setText] = useState("");
+  const [match, setMatch] = useState<MatchDetail | null>(null);
+
+  useEffect(() => {
+    if (!id) return;
+    api.get<MatchDetail>(`/matches/${id}`).then(setMatch).catch(() => setMatch(null));
+  }, [id]);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   function refresh() {
@@ -48,7 +55,10 @@ export function MatchChat() {
       transition={{ duration: 0.4 }}
       className="mx-auto flex h-[80vh] max-w-xl flex-col px-4 py-10"
     >
-      <h1 className="mb-4 text-xl font-semibold text-white">Chat</h1>
+      <h1 className="mb-3 text-xl font-semibold text-white">
+        {match ? `Chat con ${match.otherUser.name}` : "Chat"}
+      </h1>
+      {match && (match.myListing || match.theirListing) && <MatchItemsBanner match={match} />}
       <div className="flex-1 space-y-3 overflow-y-auto rounded-2xl border border-white/10 bg-ink-800/60 p-4">
         {messages.map((m) => (
           <div

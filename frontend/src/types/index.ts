@@ -12,7 +12,7 @@ export type City = {
   longitude: number;
 };
 
-export type ListingCondition = "NEW" | "LIKE_NEW" | "GOOD" | "FAIR";
+export type ListingCondition = "NEW" | "LIKE_NEW" | "GOOD" | "FAIR" | "POOR";
 export type ListingStatus = "ACTIVE" | "TRADED" | "INACTIVE";
 export type ListingType = "ITEM" | "SERVICE";
 export type OfferKind = "DIRECT" | "POINTS" | "HYBRID";
@@ -48,7 +48,10 @@ export type Listing = {
   allowDirectTrade: boolean;
   allowPoints: boolean;
   allowHybrid: boolean;
-  city: City;
+  country: string;
+  cityName: string;
+  /** Ciudad conocida enlazada (con coordenadas), si el texto coincidió. */
+  city: City | null;
   status: ListingStatus;
   category: Category;
   owner: ListingOwner;
@@ -119,11 +122,28 @@ export type AppNotification = {
   createdAt: string;
 };
 
-export type MatchSummary = {
+export type MatchListing = { id: string; title: string; imageUrl: string | null };
+
+export type MatchDetail = {
   id: string;
   createdAt: string;
   otherUser: { id: string; name: string };
+  /** Tu artículo que le gustó a la otra persona. */
+  myListing: MatchListing | null;
+  /** El artículo de la otra persona que te gustó a ti. */
+  theirListing: MatchListing | null;
+};
+
+export type MatchSummary = MatchDetail & {
   lastMessage: ChatMessage | null;
+};
+
+export type LikeResponse = {
+  liked: boolean;
+  matched: boolean;
+  newMatch: boolean;
+  matchId: string | null;
+  match: (Omit<MatchDetail, "otherUser"> & { otherUserId: string }) | null;
 };
 
 export type ChatMessage = {

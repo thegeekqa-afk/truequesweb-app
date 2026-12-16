@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
+import { motion, useMotionTemplate, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { ArrowRight, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ListingCard } from "@/components/ListingCard";
@@ -18,6 +18,13 @@ const item = {
 
 export function Home() {
   const [featured, setFeatured] = useState<ListingsResponse | null>(null);
+
+  // Al bajar, el título del hero se encoge (hasta 55%) para darle
+  // protagonismo al catálogo.
+  const { scrollY } = useScroll();
+  const reduceMotion = useReducedMotion();
+  const titleScale = useTransform(scrollY, [0, 320], [1, reduceMotion ? 1 : 0.55], { clamp: true });
+  const titleFontSize = useMotionTemplate`calc(var(--hero-title-size) * ${titleScale})`;
 
   useEffect(() => {
     api.get<ListingsResponse>("/listings?page=1").then(setFeatured).catch(() => {});
@@ -44,7 +51,8 @@ export function Home() {
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-            className="text-4xl font-bold tracking-tight text-white sm:text-6xl"
+            style={{ fontSize: titleFontSize }}
+            className="font-bold leading-[1.05] tracking-tight text-white [--hero-title-size:2.25rem] sm:[--hero-title-size:3.75rem]"
           >
             Dale una <span className="text-gradient">segunda vida</span>
             <br />a tus objetos
@@ -68,7 +76,7 @@ export function Home() {
           >
             <Link to="/registro">
               <Button size="lg">
-                Comenzar ahroa
+                Comenzar ahora
                 <ArrowRight className="h-4 w-4" />
               </Button>
             </Link>

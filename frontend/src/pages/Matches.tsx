@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { MessagesSquare } from "lucide-react";
+import { MatchThumbs, matchItemsText } from "@/components/MatchItems";
 import { api } from "@/lib/apiClient";
 import type { MatchSummary } from "@/types";
 
@@ -31,11 +31,12 @@ export function Matches() {
               to={`/matches/${m.id}`}
               className="flex items-center gap-3 rounded-xl border border-white/10 bg-ink-800/60 p-4 transition-colors hover:border-brand-400/40"
             >
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-400/10 text-brand-300">
-                <MessagesSquare className="h-5 w-5" />
-              </span>
-              <div className="flex-1">
+              <MatchThumbs match={m} />
+              <div className="min-w-0 flex-1">
                 <p className="font-medium text-neutral-100">{m.otherUser.name}</p>
+                {matchItemsText(m) && (
+                  <p className="line-clamp-1 text-xs text-brand-200">{matchItemsText(m)}</p>
+                )}
                 <p className="line-clamp-1 text-sm text-neutral-400">
                   {m.lastMessage?.content ?? "Todavía no hay mensajes"}
                 </p>

@@ -43,7 +43,8 @@ export async function GET(request: Request) {
       if (!refCity) return jsonError("cityId de referencia no existe", 404);
 
       const filtered = candidates
-        .map((l) => ({ listing: l, distanceKm: haversineDistanceKm(refCity, l.city) }))
+        // Solo las publicaciones enlazadas a una ciudad conocida tienen coordenadas.
+        .flatMap((l) => (l.city ? [{ listing: l, distanceKm: haversineDistanceKm(refCity, l.city) }] : []))
         .filter((x) => x.distanceKm <= radiusKm)
         .sort((a, b) => a.distanceKm - b.distanceKm)
         .slice(0, 20)

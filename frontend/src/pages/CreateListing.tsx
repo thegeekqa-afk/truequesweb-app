@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -6,13 +6,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { CityPicker } from "@/components/CityPicker";
+import { StarRatingInput } from "@/components/StarRating";
+import { CountryFlag } from "@/components/CountryFlag";
 import { api, ApiError } from "@/lib/apiClient";
-import { CONDITION_LABELS } from "@/lib/utils";
+import { COUNTRIES } from "@/lib/countries";
+import { prepareImage } from "@/lib/prepareImage";
+import { useCities } from "@/lib/useCities";
 import type { Category, Listing, ListingCondition, ListingType } from "@/types";
-
-const MAX_IMAGES = 2;
-const MAX_IMAGE_BYTES = 2 * 1024 * 1024;
 
 export function CreateListing() {
   const navigate = useNavigate();
@@ -21,43 +21,51 @@ export function CreateListing() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [wantedExchange, setWantedExchange] = useState("");
-  const [cityId, setCityId] = useState<string | undefined>(undefined);
+  const [country, setCountry] = useState("");
+  const [cityName, setCityName] = useState("");
   const [categoryId, setCategoryId] = useState("");
-  const [condition, setCondition] = useState<ListingCondition>("GOOD");
+  const [condition, setCondition] = useState<ListingCondition | null>(null);
   const [durationMinutes, setDurationMinutes] = useState(60);
   const [pointsValue, setPointsValue] = useState<number | "">("");
   const [allowDirectTrade, setAllowDirectTrade] = useState(true);
   const [allowPoints, setAllowPoints] = useState(false);
   const [allowHybrid, setAllowHybrid] = useState(false);
-  const [files, setFiles] = useState<File[]>([]);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
+  const { cities } = useCities();
+  const citySuggestions = useMemo(
+    () => cities.filter((c) => c.country === country).map((c) => c.name),
+    [cities, country]
+  );
+  const previewUrl = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo]);
+  useEffect(() => () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    api.get<Category[]>("/categories").then((cats) => {
-      setCategories(cats);
-      if (cats[0]) setCategoryId(cats[0].id);
-    });
+    api.get<Category[]>("/categories").then(setCategories);
   }, []);
 
-  function handleFilesChange(e: ChangeEvent<HTMLInputElement>) {
-    const selected = Array.from(e.target.files ?? []);
+  async function handlePhotoChange(e: ChangeEvent<HTMLInputElement>) {
+    const selected = e.target.files?.[0];
     setFileError(null);
-
-    if (selected.length > MAX_IMAGES) {
-      setFileError(`Máximo ${MAX_IMAGES} fotos por publicación`);
-      setFiles(selected.slice(0, MAX_IMAGES));
+    if (!selected) {
+      setPhoto(null);
       return;
     }
-    const tooBig = selected.find((f) => f.size > MAX_IMAGE_BYTES);
-    if (tooBig) {
-      setFileError(`"${tooBig.name}" supera los 2MB`);
-      setFiles([]);
+    setPreparingPhoto(true);
+    try {
+      setPhoto(await prepareImage(selected));
+    } catch (err) {
+      setPhoto(null);
       e.target.value = "";
-      return;
+      setFileError(err instanceof Error ? err.message : "No se pudo usar esa foto");
+    } finally {
+      setPreparingPhoto(false);
     }
-    setFiles(selected);
   }
 
   const needsPointsValue = allowPoints || allowHybrid;
@@ -66,8 +74,26 @@ export function CreateListing() {
     e.preventDefault();
     setError(null);
 
-    if (!cityId) {
-      setError("Selecciona una ciudad");
+    // Mínimo obligatorio: título, descripción, qué buscas a cambio, categoría,
+    // estado (objetos), país, ciudad y una foto.
+    if (!categoryId) {
+      setError("Elige una categoría");
+      return;
+    }
+    if (listingType === "ITEM" && !condition) {
+      setError("Indica el estado del artículo con las estrellas");
+      return;
+    }
+    if (!country) {
+      setError("Selecciona el país");
+      return;
+    }
+    if (cityName.trim().length < 2) {
+      setError("Escribe la ciudad");
+      return;
+    }
+    if (!photo) {
+      setError("Agrega una foto del artículo o servicio");
       return;
     }
     if (needsPointsValue && (!pointsValue || Number(pointsValue) <= 0)) {
@@ -77,22 +103,19 @@ export function CreateListing() {
 
     setLoading(true);
     try {
-      const imageUrls: string[] = [];
-      for (const file of files) {
-        const form = new FormData();
-        form.append("file", file);
-        const { url } = await api.post<{ url: string }>("/uploads", form);
-        imageUrls.push(url);
-      }
+      const form = new FormData();
+      form.append("file", photo);
+      const { url } = await api.post<{ url: string }>("/uploads", form);
 
       const listing = await api.post<Listing>("/listings", {
         title,
         description,
         wantedExchange,
-        cityId,
+        country,
+        cityName: cityName.trim(),
         categoryId,
-        condition,
-        imageUrls,
+        condition: listingType === "ITEM" ? condition : undefined,
+        imageUrls: [url],
         listingType,
         durationMinutes: listingType === "SERVICE" ? durationMinutes : undefined,
         pointsValue: pointsValue === "" ? undefined : Number(pointsValue),
@@ -169,7 +192,15 @@ export function CreateListing() {
         <div className="grid grid-cols-2 gap-4">
           <div>
             <Label htmlFor="category">Categoría</Label>
-            <Select id="category" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+            <Select
+              id="category"
+              required
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+            >
+              <option value="" disabled>
+                Elige una categoría
+              </option>
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -180,17 +211,7 @@ export function CreateListing() {
           {listingType === "ITEM" ? (
             <div>
               <Label htmlFor="condition">Estado</Label>
-              <Select
-                id="condition"
-                value={condition}
-                onChange={(e) => setCondition(e.target.value as ListingCondition)}
-              >
-                {Object.entries(CONDITION_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
+              <StarRatingInput id="condition" value={condition} onChange={setCondition} />
             </div>
           ) : (
             <div>
@@ -208,9 +229,53 @@ export function CreateListing() {
           )}
         </div>
 
-        <div>
-          <Label>Ciudad</Label>
-          <CityPicker value={cityId} onChange={setCityId} required />
+        <div className="grid grid-cols-2 gap-4">
+          <div>
+            <Label htmlFor="country">País</Label>
+            <div className="relative">
+              <Select
+                id="country"
+                required
+                value={country}
+                onChange={(e) => setCountry(e.target.value)}
+                className={country ? "pl-10" : undefined}
+              >
+                <option value="" disabled>
+                  Selecciona un país
+                </option>
+                {COUNTRIES.map((c) => (
+                  <option key={c.code} value={c.name}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+              {country && (
+                <CountryFlag
+                  country={country}
+                  className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-5 -translate-y-1/2"
+                />
+              )}
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="city">Ciudad</Label>
+            <Input
+              id="city"
+              required
+              minLength={2}
+              maxLength={80}
+              placeholder="Escribe tu ciudad"
+              list="city-suggestions"
+              autoComplete="address-level2"
+              value={cityName}
+              onChange={(e) => setCityName(e.target.value)}
+            />
+            <datalist id="city-suggestions">
+              {citySuggestions.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+          </div>
         </div>
 
         <div className="rounded-xl border border-white/10 p-4">
@@ -256,20 +321,33 @@ export function CreateListing() {
         </div>
 
         <div>
-          <Label htmlFor="images">Imágenes (máx. {MAX_IMAGES}, 2MB cada una)</Label>
-          <input
-            id="images"
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            multiple
-            onChange={handleFilesChange}
-            className="block w-full text-sm text-neutral-400 file:mr-3 file:rounded-full file:border-0 file:bg-brand-400 file:px-4 file:py-2 file:text-sm file:font-medium file:text-ink-950 hover:file:bg-brand-300"
-          />
+          <Label htmlFor="photo">Foto (obligatoria, solo una)</Label>
+          <div className="flex items-center gap-4">
+            {previewUrl && (
+              <img
+                src={previewUrl}
+                alt="Vista previa de la foto"
+                className="h-20 w-20 shrink-0 rounded-xl border border-white/10 object-cover"
+              />
+            )}
+            <input
+              id="photo"
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoChange}
+              className="block w-full text-sm text-neutral-400 file:mr-3 file:rounded-full file:border-0 file:bg-brand-400 file:px-4 file:py-2 file:text-sm file:font-medium file:text-ink-950 hover:file:bg-brand-300"
+            />
+          </div>
+          <p className="mt-1 text-xs text-neutral-500">
+            {preparingPhoto
+              ? "Preparando la foto..."
+              : "JPG, PNG o WEBP. Si pesa más de 2MB la reducimos automáticamente."}
+          </p>
           {fileError && <p className="mt-1 text-sm text-red-400">{fileError}</p>}
         </div>
 
         {error && <p className="text-sm text-red-400">{error}</p>}
-        <Button type="submit" disabled={loading}>
+        <Button type="submit" disabled={loading || preparingPhoto}>
           {loading ? "Publicando..." : "Publicar"}
         </Button>
       </form>

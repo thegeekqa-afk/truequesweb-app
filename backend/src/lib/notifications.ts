@@ -25,7 +25,7 @@ function titleWords(text: string) {
  * (y coincide la categoría o la ciudad, cuando el wishlist las especifica),
  * se avisa al dueño del wishlist. No es un buscador semántico, es una heurística simple.
  */
-export async function matchWishlistsForNewListing(listing: Listing & { categoryId: string; cityId: string }) {
+export async function matchWishlistsForNewListing(listing: Listing & { categoryId: string; cityId: string | null }) {
   const candidates = await prisma.wishlistItem.findMany({
     where: { userId: { not: listing.ownerId } },
   });

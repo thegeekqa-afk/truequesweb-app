@@ -7,6 +7,10 @@ const prisma = new PrismaClient();
 async function main() {
   const { cities, categories } = await seedReferenceData(prisma);
   const cityByName = (name: string) => cities.find((c) => c.name === name)!.id;
+  const cityFields = (name: string) => {
+    const c = cities.find((x) => x.name === name)!;
+    return { cityId: c.id, country: c.country, cityName: c.name };
+  };
   const byCategory = (slug: string) => categories.find((c) => c.slug === slug)!.id;
 
   console.log("Sembrando usuario demo...");
@@ -101,7 +105,7 @@ async function main() {
         description: l.description,
         wantedExchange: l.wantedExchange,
         condition: l.condition,
-        cityId: cityByName(l.city),
+        ...cityFields(l.city),
         pointsValue: l.pointsValue,
         allowPoints: l.allowPoints,
         allowHybrid: l.allowHybrid,
@@ -122,7 +126,7 @@ async function main() {
         wantedExchange: "Busco clases de otro idioma o ayuda con diseño gráfico",
         listingType: "SERVICE",
         durationMinutes: 60,
-        cityId: cityByName("Madrid"),
+        ...cityFields("Madrid"),
         pointsValue: 20,
         allowPoints: true,
         allowHybrid: false,

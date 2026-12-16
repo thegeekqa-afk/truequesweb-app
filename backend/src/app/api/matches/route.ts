@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/guard";
 import { handleRouteError } from "@/lib/http";
+import { matchInclude, matchView } from "@/lib/matching";
 
 export async function GET(request: Request) {
   try {
@@ -11,28 +12,26 @@ export async function GET(request: Request) {
       where: { OR: [{ userAId: payload.userId }, { userBId: payload.userId }] },
       orderBy: { createdAt: "desc" },
       include: {
+        ...matchInclude,
         chatMessages: { orderBy: { createdAt: "desc" }, take: 1 },
       },
     });
 
-    const otherUserIds = matches.map((m) =>
-      m.userAId === payload.userId ? m.userBId : m.userAId
-    );
+    const views = matches.map((m) => ({ view: matchView(m, payload.userId), last: m.chatMessages[0] ?? null }));
     const otherUsers = await prisma.user.findMany({
-      where: { id: { in: otherUserIds } },
+      where: { id: { in: views.map((v) => v.view.otherUserId) } },
       select: { id: true, name: true },
     });
     const userById = new Map(otherUsers.map((u) => [u.id, u]));
 
-    const result = matches.map((m) => {
-      const otherId = m.userAId === payload.userId ? m.userBId : m.userAId;
-      return {
-        id: m.id,
-        createdAt: m.createdAt,
-        otherUser: userById.get(otherId) ?? { id: otherId, name: "Usuario" },
-        lastMessage: m.chatMessages[0] ?? null,
-      };
-    });
+    const result = views.map(({ view, last }) => ({
+      id: view.id,
+      createdAt: view.createdAt,
+      otherUser: userById.get(view.otherUserId) ?? { id: view.otherUserId, name: "Usuario" },
+      myListing: view.myListing,
+      theirListing: view.theirListing,
+      lastMessage: last,
+    }));
 
     return NextResponse.json(result);
   } catch (err) {

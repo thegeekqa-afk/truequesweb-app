@@ -7,11 +7,14 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// 5 = NEW (Nuevo), 4 = LIKE_NEW (Casi nuevo), 3 = GOOD (Bueno),
+// 2 = FAIR (Aceptable), 1 = POOR (Malo)
 enum ListingCondition {
   NEW
   LIKE_NEW
   GOOD
   FAIR
+  POOR
 }
 
 enum ListingStatus {
@@ -108,8 +111,13 @@ model Listing {
   allowDirectTrade Boolean          @default(true)
   allowPoints      Boolean          @default(false)
   allowHybrid      Boolean          @default(false)
-  city             City             @relation(fields: [cityId], references: [id])
-  cityId           String
+  // País y ciudad tal como los escribe el usuario (ciudad = texto libre).
+  country          String           @default("")
+  cityName         String           @default("")
+  // Enlace opcional a una ciudad conocida (con coordenadas) cuando el texto
+  // coincide; permite el filtro por distancia.
+  city             City?            @relation(fields: [cityId], references: [id], onDelete: SetNull)
+  cityId           String?
   status           ListingStatus    @default(ACTIVE)
   owner            User             @relation(fields: [ownerId], references: [id])
   ownerId          String
@@ -119,6 +127,8 @@ model Listing {
   offers           Offer[]          @relation("TargetListing")
   offersAsCounter  Offer[]          @relation("CounterListing")
   likes            Like[]
+  matchesAsA       Match[]          @relation("MatchListingA")
+  matchesAsB       Match[]          @relation("MatchListingB")
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
 
@@ -187,10 +197,18 @@ model Match {
   id           String        @id @default(cuid())
   userAId      String
   userBId      String
+  // Artículo de A que le gustó a B, y artículo de B que le gustó a A:
+  // los que originaron el match (se muestran en la animación y en el chat).
+  listingA     Listing?      @relation("MatchListingA", fields: [listingAId], references: [id], onDelete: SetNull)
+  listingAId   String?
+  listingB     Listing?      @relation("MatchListingB", fields: [listingBId], references: [id], onDelete: SetNull)
+  listingBId   String?
   createdAt    DateTime      @default(now())
   chatMessages ChatMessage[]
 
   @@unique([userAId, userBId])
+  @@index([listingAId])
+  @@index([listingBId])
 }
 
 model ChatMessage {

@@ -1,15 +1,21 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, AnimatePresence, useAnimation } from "framer-motion";
-import { Heart, MapPin, X } from "lucide-react";
+import { Heart, UserRound, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CountryFlag } from "@/components/CountryFlag";
+import { ListingImage } from "@/components/ListingImage";
+import { MatchCelebration, type CelebrationMatch } from "@/components/MatchCelebration";
+import { ConditionStars } from "@/components/StarRating";
 import { api } from "@/lib/apiClient";
-import type { Listing } from "@/types";
+import { listingPlace } from "@/lib/utils";
+import type { LikeResponse, Listing } from "@/types";
 
 export function Discover() {
   const [deck, setDeck] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [matchToast, setMatchToast] = useState<string | null>(null);
+  const [celebration, setCelebration] = useState<CelebrationMatch | null>(null);
   const controls = useAnimation();
 
   useEffect(() => {
@@ -32,8 +38,12 @@ export function Discover() {
 
     if (direction === "like") {
       try {
-        const res = await api.post<{ matched: boolean }>("/likes", { listingId: current.id });
-        if (res.matched) setMatchToast(`¡Tienes un match! Puedes chatear desde Matches.`);
+        const res = await api.post<LikeResponse>("/likes", { listingId: current.id });
+        if (res.newMatch && res.match) {
+          setCelebration(res.match);
+        } else if (res.matched) {
+          setMatchToast("Ya tenías un match con esta persona. Puedes chatear desde Matches.");
+        }
       } catch {
         // ignore
       }
@@ -45,6 +55,7 @@ export function Discover() {
 
   return (
     <div className="mx-auto flex min-h-[70vh] max-w-md flex-col items-center px-4 py-14">
+      <MatchCelebration match={celebration} onClose={() => setCelebration(null)} />
       <h1 className="text-2xl font-semibold text-white">Descubrir</h1>
       <p className="mt-1 text-center text-neutral-400">
         Desliza o usa los botones. Si ambos se dan "me gusta" mutuo, se abre el chat.
@@ -87,17 +98,26 @@ export function Discover() {
             className="absolute inset-0 cursor-grab overflow-hidden rounded-2xl border border-white/10 bg-ink-800 shadow-glow active:cursor-grabbing"
           >
             <div className="aspect-[4/3] w-full bg-ink-700">
-              {current.images[0] ? (
-                <img src={current.images[0].url} alt={current.title} className="h-full w-full object-cover" />
-              ) : null}
+              <ListingImage src={current.images[0]?.url} alt={current.title} className="pointer-events-none" />
             </div>
             <div className="p-5">
               <h2 className="text-lg font-semibold text-white">{current.title}</h2>
               <p className="mt-1 line-clamp-2 text-sm text-neutral-400">{current.description}</p>
-              <p className="mt-2 flex items-center gap-1 text-xs text-neutral-500">
-                <MapPin className="h-3 w-3" />
-                {current.city.name}, {current.city.country}
-                {typeof current.distanceKm === "number" && ` · ${current.distanceKm} km`}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500">
+                {current.listingType === "SERVICE" ? (
+                  <span>Servicio</span>
+                ) : (
+                  <ConditionStars condition={current.condition} />
+                )}
+                <span className="flex items-center gap-1.5">
+                  <CountryFlag country={listingPlace(current).country} />
+                  {listingPlace(current).city}, {listingPlace(current).country}
+                  {typeof current.distanceKm === "number" && ` · ${current.distanceKm} km`}
+                </span>
+              </div>
+              <p className="mt-2 flex items-center gap-1.5 text-xs text-neutral-400">
+                <UserRound className="h-3.5 w-3.5" />
+                {current.owner.name}
               </p>
             </div>
           </motion.div>

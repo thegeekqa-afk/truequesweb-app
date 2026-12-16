@@ -1,26 +1,36 @@
 import { motion } from "framer-motion";
-import { PackagePlus, Search, MessageSquareHeart, Handshake } from "lucide-react";
+import { PackagePlus, Search, Heart, PartyPopper, MessagesSquare, Handshake } from "lucide-react";
 
 const STEPS = [
   {
     icon: PackagePlus,
     title: "1. Publica lo que ya no usas",
-    text: "Sube fotos, describe el estado del objeto y qué te gustaría recibir a cambio.",
+    text: "Completa título, descripción, qué buscas a cambio, categoría, país y ciudad, y sube una foto (obligatoria, solo una; si pesa mucho la reducimos por ti). En los objetos indica el estado con estrellas: 5 nuevo, 4 casi nuevo, 3 bueno, 2 aceptable y 1 malo. Si ofreces un servicio, indica su duración.",
   },
   {
     icon: Search,
     title: "2. Explora el catálogo",
-    text: "Busca por categoría o palabra clave lo que necesitas entre las publicaciones de otros usuarios.",
+    text: "Filtra entre más de 35 categorías o busca por palabra clave. Cada publicación muestra su foto, quién la publica, su estado en estrellas y la bandera del país donde está.",
   },
   {
-    icon: MessageSquareHeart,
-    title: "3. Propón un trueque",
-    text: "Contacta al dueño de la publicación y propón qué puedes ofrecer a cambio.",
+    icon: Heart,
+    title: "3. Dale «me gusta» en Descubrir",
+    text: "Desliza las publicaciones de otras personas: corazón si te interesa, X para pasar. También puedes dar «me gusta» desde el detalle de cualquier publicación.",
+  },
+  {
+    icon: PartyPopper,
+    title: "4. ¡Match!",
+    text: "Si a la otra persona también le gusta algo tuyo, hay match: lo celebramos con una animación que muestra los dos artículos que los conectaron.",
+  },
+  {
+    icon: MessagesSquare,
+    title: "5. Chatea sobre los artículos",
+    text: "En Matches se abre un chat con esa persona. Arriba verás el nombre y la foto de los artículos por los que hicieron match.",
   },
   {
     icon: Handshake,
-    title: "4. Acuerden el intercambio",
-    text: "Pónganse de acuerdo en los detalles y concreten el trueque entre ustedes.",
+    title: "6. Acuerden el intercambio",
+    text: "Propón un trueque directo, con puntos o híbrido, pónganse de acuerdo en los detalles y concreten el intercambio entre ustedes.",
   },
 ];
 
@@ -37,7 +47,7 @@ export function HowItWorks() {
           Cómo <span className="text-gradient">funciona</span>
         </h1>
         <p className="mt-2 text-neutral-400">
-          Truequesweb conecta personas que quieren intercambiar objetos sin usar dinero.
+          Truequesweb conecta personas de todos los países de habla hispana que quieren intercambiar objetos y servicios sin usar dinero.
         </p>
       </motion.div>
 
