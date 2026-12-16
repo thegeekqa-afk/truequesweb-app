@@ -2,9 +2,10 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/guard";
 import { handleRouteError, jsonError } from "@/lib/http";
-import { createNotification } from "@/lib/notifications";
+import { notify } from "@/lib/notifications";
 import { creditPoints, debitPoints, InsufficientPointsError } from "@/lib/points";
 import { TRADE_BONUS_POINTS, openTradeMatch } from "@/lib/trades";
+import { withTxRetry } from "@/lib/transactions";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -36,7 +37,7 @@ export async function POST(request: Request, { params }: Params) {
     }
 
     const now = new Date();
-    const { accepted, match } = await prisma.$transaction(async (tx) => {
+    const { accepted, match } = await withTxRetry(() => prisma.$transaction(async (tx) => {
       if (offer.kind === "POINTS") {
         // El canje: los puntos salen del perfil de quien compra y pasan al del dueño.
         const amount = offer.pointsAmount ?? 0;
@@ -67,14 +68,14 @@ export async function POST(request: Request, { params }: Params) {
 
       const match = await openTradeMatch(tx, offer, now);
       return { accepted, match };
-    });
+    }));
 
-    await createNotification(
+    await notify(
       offer.senderId,
       "OFFER_ACCEPTED",
       `¡Aceptaron tu propuesta por "${offer.listing.title}"! Ganaste ${TRADE_BONUS_POINTS} puntos. Coordinen el intercambio en el chat.`,
       `/matches/${match.id}`
-    ).catch((err) => console.error("notificación de oferta aceptada", err));
+    );
 
     return NextResponse.json({ ...accepted, matchId: match.id, bonusPoints: TRADE_BONUS_POINTS });
   } catch (err) {

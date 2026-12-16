@@ -9,6 +9,7 @@ const { POST } = await import("@/app/api/listings/[id]/offers/route");
 
 const target = {
   id: "t1",
+  title: "Bicicleta",
   ownerId: "otro",
   status: "ACTIVE",
   allowDirectTrade: true,
@@ -23,7 +24,7 @@ describe("POST /api/listings/:id/offers", () => {
     vi.clearAllMocks();
     prismaMock.listing.findUnique.mockResolvedValue(target);
     prismaMock.offer.create.mockImplementation(async ({ data }) => ({ id: "o1", ...data }));
-    prismaMock.user.findUnique.mockResolvedValue({ pointsBalance: 80 });
+    prismaMock.user.findUnique.mockResolvedValue({ pointsBalance: 80, name: "Beto" });
   });
 
   it("rechaza el trueque híbrido aunque la publicación lo tuviera habilitado", async () => {
@@ -73,5 +74,33 @@ describe("POST /api/listings/:id/offers", () => {
     expect(prismaMock.offer.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ counterListingId: null }),
     });
+  });
+
+  it("avisa al dueño en la campanita con quién propone y qué ofrece", async () => {
+    prismaMock.listing.findUnique.mockImplementation(async ({ where }) =>
+      where.id === "t1" ? target : { id: "mia", title: "Casco", ownerId: "user-1", status: "ACTIVE" }
+    );
+    await offer({ message: "hola", counterListingId: "mia" });
+    expect(prismaMock.notification.create).toHaveBeenCalledWith({
+      data: {
+        userId: "otro",
+        type: "OFFER_RECEIVED",
+        message: 'Beto te propuso un trueque por "Bicicleta": ofrece "Casco".',
+        link: "/perfil/recibidas",
+      },
+    });
+  });
+
+  it("en un canje con puntos el aviso dice cuántos", async () => {
+    await offer({ message: "hola", kind: "POINTS" });
+    expect(prismaMock.notification.create.mock.calls[0][0].data.message).toBe(
+      'Beto te propuso un trueque por "Bicicleta": ofrece 50 puntos.'
+    );
+  });
+
+  it("si falla el aviso, la propuesta igual se crea", async () => {
+    prismaMock.notification.create.mockRejectedValueOnce(new Error("db"));
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await offer({ message: "hola" })).status).toBe(201);
   });
 });

@@ -119,3 +119,36 @@ test.describe("Aceptar un trueque", { tag: "@smoke" }, () => {
     await expect(item.locator("time")).toHaveText(DATE);
   });
 });
+
+test.describe("Campanita de notificaciones", { tag: "@smoke" }, () => {
+  test("muestra todas las notificaciones: propuesta, match y cada mensaje", async ({ page, api, user, loginAs }) => {
+    const other = await api.register("Carla");
+    const mine = await api.createListing(user, { title: "Microscopio" });
+    const theirs = await api.createListing(other, { title: "Telescopio" });
+    await expectStatus(await api.post(`/listings/${mine.id}/offers`, { message: "Hola", counterListingId: theirs.id }, other), 201);
+    await api.like(user, theirs.id);
+    const { matchId } = await api.like(other, mine.id);
+    for (const content of ["¡Hola!", "¿Cambiamos?"]) {
+      await expectStatus(await api.post(`/matches/${matchId}/messages`, { content }, other), 201);
+    }
+    await loginAs(user);
+
+    await page.goto("/");
+    const bell = page.getByRole("button", { name: /^Notificaciones/ });
+    await expect(bell).toHaveAccessibleName("Notificaciones (4 sin leer)");
+    await bell.click();
+
+    const panel = page.getByRole("dialog", { name: "Notificaciones" });
+    const items = panel.getByTestId("notification");
+    await expect(items).toHaveCount(4);
+    await expect(items.nth(0)).toContainText('te escribió: "¿Cambiamos?"');
+    await expect(items.nth(1)).toContainText('te escribió: "¡Hola!"');
+    await expect(panel).toContainText("Nuevo match");
+    await expect(panel).toContainText('te propuso un trueque por "Microscopio"');
+
+    await items.nth(0).click();
+    await expect(page).toHaveURL(new RegExp(`/matches/${matchId}$`));
+    // Ver el chat deja leídos sus avisos (mensajes y match): queda la propuesta.
+    await expect(bell).toHaveAccessibleName("Notificaciones (1 sin leer)");
+  });
+});

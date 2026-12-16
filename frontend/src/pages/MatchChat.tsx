@@ -8,6 +8,7 @@ import { api } from "@/lib/apiClient";
 import { useAuth } from "@/lib/authContext";
 import { cn } from "@/lib/utils";
 import { MatchItemsBanner } from "@/components/MatchItems";
+import { markNotificationsReadByLink } from "@/components/NotificationBell";
 import type { ChatMessage, MatchDetail } from "@/types";
 
 export function MatchChat() {
@@ -37,7 +38,9 @@ export function MatchChat() {
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages.length]);
+    // Los mensajes de este chat ya se están viendo: sus avisos quedan leídos.
+    if (id) markNotificationsReadByLink(`/matches/${id}`);
+  }, [id, messages.length]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();

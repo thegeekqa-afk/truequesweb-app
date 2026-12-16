@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/guard";
 import { handleRouteError, jsonError } from "@/lib/http";
+import { notify } from "@/lib/notifications";
 
 type Params = { params: Promise<{ id: string }> };
 
@@ -23,6 +24,13 @@ export async function POST(request: Request, { params }: Params) {
       where: { id },
       data: { status: "REJECTED", respondedAt: new Date() },
     });
+
+    await notify(
+      offer.senderId,
+      "OFFER_REJECTED",
+      `Rechazaron tu propuesta por "${offer.listing.title}".`,
+      "/perfil/enviadas"
+    );
 
     return NextResponse.json(updated);
   } catch (err) {

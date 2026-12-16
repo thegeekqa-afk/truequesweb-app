@@ -10,6 +10,24 @@ export async function createNotification(
   await prisma.notification.create({ data: { userId, type, message, link } });
 }
 
+/**
+ * Igual que createNotification, pero un fallo al notificar no debe tumbar la
+ * acción principal (enviar el mensaje, crear la propuesta...): solo se registra.
+ */
+export async function notify(userId: string, type: NotificationType, message: string, link?: string) {
+  try {
+    await createNotification(userId, type, message, link);
+  } catch (err) {
+    console.error(`[notificaciones] no se pudo crear ${type} para ${userId}`, err);
+  }
+}
+
+/** Recorta un texto para mostrarlo dentro de una notificación. */
+export function preview(text: string, max = 80) {
+  const clean = text.replace(/\s+/g, " ").trim();
+  return clean.length > max ? `${clean.slice(0, max - 1).trimEnd()}…` : clean;
+}
+
 const STOPWORDS = new Set(["de", "la", "el", "un", "una", "para", "con", "en", "y", "o", "los", "las"]);
 
 function titleWords(text: string) {

@@ -24,7 +24,8 @@ export type NotificationType =
   | "OFFER_RECEIVED"
   | "OFFER_ACCEPTED"
   | "OFFER_REJECTED"
-  | "MATCH_FOUND";
+  | "MATCH_FOUND"
+  | "CHAT_MESSAGE";
 
 export type ListingImage = {
   id: string;

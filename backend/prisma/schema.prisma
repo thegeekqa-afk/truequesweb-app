@@ -53,6 +53,7 @@ enum NotificationType {
   OFFER_ACCEPTED
   OFFER_REJECTED
   MATCH_FOUND
+  CHAT_MESSAGE
 }
 
 model City {

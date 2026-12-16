@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/guard";
 import { handleRouteError, jsonError } from "@/lib/http";
+import { notify } from "@/lib/notifications";
 import type { OfferKind } from "@prisma/client";
 
 type Params = { params: Promise<{ id: string }> };
@@ -58,6 +59,7 @@ export async function POST(request: Request, { params }: Params) {
     }
 
     let resolvedCounterListingId: string | null = null;
+    let counterTitle: string | null = null;
     // En un canje con puntos no se entrega ninguna publicación a cambio.
     if (counterListingId && offerKind === "DIRECT") {
       const counter = await prisma.listing.findUnique({ where: { id: counterListingId } });
@@ -69,6 +71,7 @@ export async function POST(request: Request, { params }: Params) {
         return jsonError("Tu publicación ofrecida ya no está disponible");
       }
       resolvedCounterListingId = counter.id;
+      counterTitle = counter.title;
     }
 
     const offer = await prisma.offer.create({
@@ -82,6 +85,20 @@ export async function POST(request: Request, { params }: Params) {
         moneyAmountCents: null,
       },
     });
+
+    const sender = await prisma.user.findUnique({ where: { id: payload.userId }, select: { name: true } });
+    const what =
+      offerKind === "POINTS"
+        ? `${resolvedPointsAmount} puntos`
+        : counterTitle
+          ? `"${counterTitle}"`
+          : null;
+    await notify(
+      listing.ownerId,
+      "OFFER_RECEIVED",
+      `${sender?.name ?? "Alguien"} te propuso un trueque por "${listing.title}"${what ? `: ofrece ${what}` : ""}.`,
+      "/perfil/recibidas"
+    );
 
     return NextResponse.json(offer, { status: 201 });
   } catch (err) {
