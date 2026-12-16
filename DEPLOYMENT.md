@@ -69,10 +69,23 @@ ese campo: `npm install` **siempre** se corre (con cualquier opción elegida ah�
 incluso "None"), y npm tiene un hook estándar, `postinstall`, que se dispara
 automáticamente después de cada `npm install` sin que el panel tenga que saber
 nada de él. El repo ya trae ese hook (`scripts/postinstall.js`): si ve la variable
-de entorno `RUN_BUILD_ON_INSTALL=true`, corre todo el build de producción
-(frontend + copiarlo a `backend/public` + Prisma + `next build`); si no la ve
-(como en tu máquina en desarrollo), no hace nada. Por eso esa variable es
-obligatoria en las variables de entorno del paso 6 — sin ella, el build nunca corre.
+de entorno `RUN_BUILD_ON_INSTALL=true`, corre el build de producción (frontend +
+copiarlo a `backend/public` + `next build`); si no la ve (como en tu máquina en
+desarrollo), no hace nada. Por eso esa variable es obligatoria en las variables
+de entorno del paso 6 — sin ella, el build nunca corre.
+
+### Por qué el build NO necesita `DATABASE_URL`/`JWT_SECRET` (y por qué igual hay que configurarlas)
+
+En varios hostings las variables de entorno configuradas en el panel solo están
+disponibles cuando la app **ya está corriendo**, no durante `npm install`/build.
+Por eso el build de producción (`prisma generate` + `next build`) ya no depende de
+tenerlas: usa un valor temporal solo para generar el cliente de Prisma, y nunca
+corre `migrate deploy` ni el seed en esta etapa. Esos dos pasos se movieron a
+`backend/server.js`, que los corre **al arrancar la app** — ahí sí deben estar las
+variables reales, y si `DATABASE_URL` falta o está mal, la app falla al arrancar
+con un mensaje claro en los logs (en vez de quedar corriendo rota). Por eso las 3
+variables del paso 6 siguen siendo obligatorias, solo que ahora se usan en el
+momento correcto.
 
 ## Paso 3 — Auto-deploy
 
@@ -91,7 +104,7 @@ hPanel → **Seguridad → SSL**: activa el certificado gratuito para `truequesw
   mostrando la app, no un 404 — confirma que el catch-all está sirviendo bien el SPA.
 - Registro/login funcionan.
 - Crear una publicación con foto: debe cargar desde `https://truequesweb.geekqa.net/uploads/...`.
-- `npm run build:production` corre `db:seed:prod` en cada deploy — solo siembra
+- `backend/server.js` corre `db:seed:prod` en cada arranque de la app — solo siembra
   ciudades/categorías (idempotente), nunca crea cuentas. Si quieres datos de ejemplo
   (usuario y publicaciones demo) en este entorno, corre `npm run db:seed` una sola
   vez a mano apuntando a la base de producción y cambia esa contraseña después — es
@@ -99,8 +112,14 @@ hPanel → **Seguridad → SSL**: activa el certificado gratuito para `truequesw
 
 ## Troubleshooting
 
-- **Build falla**: revisa el log — causa típica: `DATABASE_URL` mal copiada, o el
-  usuario de MySQL sin privilegios completos sobre esa base.
+- **Build falla con un error de `DATABASE_URL`/`JWT_SECRET`**: el build ya no debería
+  necesitarlas (ver arriba) — si aun así aparece, confirma que estás en el commit
+  más reciente (este fix se agregó después de los primeros intentos de deploy).
+- **La app no arranca y el log dice "DATABASE_URL no está definida o no es una URL
+  mysql:// válida" / "Falló la migración/seed al arrancar"**: esta vez sí es la
+  variable real en las variables de entorno de la Web App — revisa que `DATABASE_URL`
+  esté bien copiada (sin comillas, protocolo `mysql://`, sin espacios) y que el
+  usuario de MySQL tenga privilegios completos sobre esa base específica.
 - **El log no muestra nada de "RUN_BUILD_ON_INSTALL=true -> corriendo build..."**:
   la variable de entorno no quedó guardada antes del deploy, o el panel corrió
   `npm install` con alguna bandera que salta `postinstall` — revisa que la variable

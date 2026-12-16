@@ -12,7 +12,7 @@
     "db:seed:prod": "tsx prisma/seed-production.ts",
     "db:studio": "prisma studio",
     "copy:frontend": "node scripts/copy-frontend-build.mjs",
-    "build:production": "prisma generate && prisma migrate deploy && npm run db:seed:prod && next build"
+    "build:production": "node scripts/generate-prisma-client.js && next build"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
