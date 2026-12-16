@@ -27,6 +27,15 @@ if (!process.env.DATABASE_URL || !process.env.DATABASE_URL.startsWith("mysql://"
   process.exit(1);
 }
 
+// Hosting compartido limita las conexiones MySQL por usuario; el pool por
+// defecto de Prisma (núcleos*2+1) puede pasarse y las conexiones extra se
+// rechazan ("Can't reach database server"). Se fija un tope si la URL no trae
+// uno. Aplica al seed (proceso hijo, hereda env) y a la app Next.js.
+if (!/[?&]connection_limit=/.test(process.env.DATABASE_URL)) {
+  const sep = process.env.DATABASE_URL.includes("?") ? "&" : "?";
+  process.env.DATABASE_URL += `${sep}connection_limit=5`;
+}
+
 // Se llama a los CLIs con el mismo binario de node que corre este server (no
 // con "npx"): en el runtime de Hostinger "npx" puede no estar en el PATH. La
 // salida se reenvía por console.* para que aparezca en los logs del panel

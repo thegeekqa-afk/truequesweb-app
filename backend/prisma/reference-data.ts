@@ -49,22 +49,26 @@ export const CITIES = [
  */
 export async function seedReferenceData(prisma: PrismaClient) {
   console.log("Sembrando ciudades...");
-  const cities = await Promise.all(
-    CITIES.map((c) =>
-      prisma.city.upsert({
+  // Secuencial (no Promise.all): en hosting compartido MySQL limita las
+  // conexiones por usuario y abrir muchas a la vez hace que se rechacen.
+  const cities = [];
+  for (const c of CITIES) {
+    cities.push(
+      await prisma.city.upsert({
         where: { country_name: { country: c.country, name: c.name } },
         update: {},
         create: c,
       })
-    )
-  );
+    );
+  }
 
   console.log("Sembrando categorías...");
-  const categories = await Promise.all(
-    CATEGORIES.map((c) =>
-      prisma.category.upsert({ where: { slug: c.slug }, update: {}, create: c })
-    )
-  );
+  const categories = [];
+  for (const c of CATEGORIES) {
+    categories.push(
+      await prisma.category.upsert({ where: { slug: c.slug }, update: {}, create: c })
+    );
+  }
 
   return { cities, categories };
 }
