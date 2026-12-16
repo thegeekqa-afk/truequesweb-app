@@ -12,6 +12,7 @@ export function createPrismaMock() {
     findMany: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    upsert: vi.fn(),
     updateMany: vi.fn(),
     delete: vi.fn(),
     deleteMany: vi.fn(),
@@ -31,6 +32,7 @@ export function createPrismaMock() {
     offer: model(),
     listingImage: model(),
     passwordResetToken: model(),
+    chatMessage: model(),
     /**
      * Igual que Prisma: con un arreglo espera todas las operaciones; con una
      * función la llama pasándole este mismo doble como cliente de la transacción.

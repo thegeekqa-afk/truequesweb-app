@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { MatchThumbs, matchItemsText } from "@/components/MatchItems";
+import { MatchThumbs, TradeBadge, matchItemsText } from "@/components/MatchItems";
 import { api } from "@/lib/apiClient";
 import type { MatchSummary } from "@/types";
 
@@ -21,7 +21,8 @@ export function Matches() {
     >
       <h1 className="text-2xl font-semibold text-white">Matches</h1>
       <p className="mt-1 text-neutral-400">
-        El chat se habilita cuando ambos se dan "me gusta" en el inventario del otro.
+        El chat se habilita cuando ambos se dan "me gusta" en el inventario del otro o cuando se acepta una
+        propuesta de trueque.
       </p>
 
       <ul className="mt-6 space-y-3">
@@ -29,11 +30,15 @@ export function Matches() {
           <li key={m.id}>
             <Link
               to={`/matches/${m.id}`}
+              data-testid="match-item"
               className="flex items-center gap-3 rounded-xl border border-white/10 bg-ink-800/60 p-4 transition-colors hover:border-brand-400/40"
             >
               <MatchThumbs match={m} />
               <div className="min-w-0 flex-1">
-                <p className="font-medium text-neutral-100">{m.otherUser.name}</p>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <p className="font-medium text-neutral-100">{m.otherUser.name}</p>
+                  {m.tradedAt && <TradeBadge tradedAt={m.tradedAt} />}
+                </div>
                 {matchItemsText(m) && (
                   <p className="line-clamp-1 text-xs text-brand-200">{matchItemsText(m)}</p>
                 )}

@@ -29,8 +29,8 @@ const STEPS = [
   },
   {
     icon: Handshake,
-    title: "6. Acuerden el intercambio",
-    text: "Propón un trueque directo o con puntos, pónganse de acuerdo en los detalles y concreten el intercambio entre ustedes.",
+    title: "6. Propón y acepta trueques",
+    text: "Propón un trueque directo (tu publicación a cambio) o canjea con puntos: el dueño la ve en Perfil › Propuestas recibidas, con la fecha y una miniatura de lo que ofreces. Al aceptarla, ambos ganan 10 puntos, los puntos del canje pasan de quien compra a quien entrega, y el trueque aparece en Matches con su fecha y un chat para acordar la entrega.",
   },
 ];
 

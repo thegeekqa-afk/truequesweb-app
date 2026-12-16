@@ -23,6 +23,7 @@ describe("POST /api/listings/:id/offers", () => {
     vi.clearAllMocks();
     prismaMock.listing.findUnique.mockResolvedValue(target);
     prismaMock.offer.create.mockImplementation(async ({ data }) => ({ id: "o1", ...data }));
+    prismaMock.user.findUnique.mockResolvedValue({ pointsBalance: 80 });
   });
 
   it("rechaza el trueque híbrido aunque la publicación lo tuviera habilitado", async () => {
@@ -45,9 +46,32 @@ describe("POST /api/listings/:id/offers", () => {
   });
 
   it("crea una propuesta con puntos usando el valor de la publicación", async () => {
-    await offer({ message: "hola", kind: "POINTS" });
+    expect((await offer({ message: "hola", kind: "POINTS" })).status).toBe(201);
     expect(prismaMock.offer.create).toHaveBeenCalledWith({
-      data: expect.objectContaining({ kind: "POINTS", pointsAmount: 50 }),
+      data: expect.objectContaining({ kind: "POINTS", pointsAmount: 50, counterListingId: null }),
+    });
+  });
+
+  it("ignora un pointsAmount menor enviado por el cliente: se paga el valor fijado", async () => {
+    await offer({ message: "hola", kind: "POINTS", pointsAmount: 1 });
+    expect(prismaMock.offer.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ pointsAmount: 50 }),
+    });
+  });
+
+  it("rechaza el canje si no alcanzan los puntos", async () => {
+    prismaMock.user.findUnique.mockResolvedValue({ pointsBalance: 49 });
+    const res = await offer({ message: "hola", kind: "POINTS" });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("No tienes puntos suficientes: necesitas 50 y tienes 49");
+    expect(prismaMock.offer.create).not.toHaveBeenCalled();
+  });
+
+  it("en un canje con puntos no se adjunta publicación a cambio", async () => {
+    await offer({ message: "hola", kind: "POINTS", counterListingId: "mia" });
+    expect(prismaMock.listing.findUnique).toHaveBeenCalledTimes(1);
+    expect(prismaMock.offer.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ counterListingId: null }),
     });
   });
 });

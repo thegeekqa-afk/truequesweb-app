@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { createNotification } from "@/lib/notifications";
 
-function orderPair(a: string, b: string): [string, string] {
+export function orderPair(a: string, b: string): [string, string] {
   return a < b ? [a, b] : [b, a];
 }
 
@@ -23,6 +23,8 @@ type MatchWithListings = {
   userAId: string;
   userBId: string;
   createdAt: Date;
+  tradedAt?: Date | null;
+  tradePoints?: number | null;
   listingA: { id: string; title: string; images: { url: string }[] } | null;
   listingB: { id: string; title: string; images: { url: string }[] } | null;
 };
@@ -41,6 +43,10 @@ export function matchView(match: MatchWithListings, viewerId: string) {
   return {
     id: match.id,
     createdAt: match.createdAt,
+    /** Fecha del trueque aceptado (null si el match vino solo de "me gusta"). */
+    tradedAt: match.tradedAt ?? null,
+    /** Puntos pagados en el trueque, si fue un canje con puntos. */
+    tradePoints: match.tradePoints ?? null,
     otherUserId: viewerIsA ? match.userBId : match.userAId,
     myListing: toListingSummary(viewerIsA ? match.listingA : match.listingB),
     theirListing: toListingSummary(viewerIsA ? match.listingB : match.listingA),

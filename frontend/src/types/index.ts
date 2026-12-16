@@ -90,6 +90,8 @@ export type Offer = {
   listing: OfferListing & { ownerId?: string };
   sender?: { id: string; name: string };
   counterListing: OfferListing | null;
+  /** Chat abierto al aceptar la propuesta. */
+  match?: { id: string } | null;
 };
 
 /** Datos mínimos de una publicación dentro de una propuesta (con su foto principal). */
@@ -141,6 +143,10 @@ export type MatchDetail = {
   myListing: MatchListing | null;
   /** El artículo de la otra persona que te gustó a ti. */
   theirListing: MatchListing | null;
+  /** Fecha del trueque aceptado (null si el match vino solo de "me gusta"). */
+  tradedAt: string | null;
+  /** Puntos pagados si el trueque fue un canje con puntos. */
+  tradePoints: number | null;
 };
 
 export type MatchSummary = MatchDetail & {

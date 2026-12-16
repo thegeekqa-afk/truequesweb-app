@@ -41,6 +41,9 @@ beforeEach(() => {
     if (url === "/api/offers") return json({ received: [received], sent: [] });
     if (url === "/api/points/ledger") return json([]);
     if (url === "/api/impact") return json({ totalCo2Kg: 0, itemsTraded: 0 });
+    if (url === "/api/offers/o1/accept" && init?.method === "POST") {
+      return json({ id: "o1", status: "ACCEPTED", matchId: "m1", bonusPoints: 10 });
+    }
     if (url === "/api/auth/forgot-password" && init?.method === "POST") {
       return json({ ok: true, message: "Si el correo está registrado, te enviamos un enlace." });
     }
@@ -100,6 +103,14 @@ describe("Perfil", () => {
       "/api/auth/forgot-password",
       expect.objectContaining({ method: "POST", body: JSON.stringify({ email: "lucia@example.test" }) })
     );
+  });
+
+  it("aceptar una propuesta lleva al chat del trueque y avisa del bono", async () => {
+    renderAt("/perfil/recibidas");
+    fireEvent.click(await screen.findByRole("button", { name: "Aceptar" }));
+    const status = await screen.findByRole("status");
+    expect(status).toHaveTextContent("¡Trueque aceptado! Ambos ganaron 10 puntos");
+    expect(within(status).getByRole("link", { name: /Ir al chat/ })).toHaveAttribute("href", "/matches/m1");
   });
 
   it("una sección desconocida vuelve al resumen", async () => {

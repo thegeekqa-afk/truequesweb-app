@@ -24,11 +24,10 @@ export async function POST(request: Request, { params }: Params) {
     }
 
     const body = await request.json();
-    const { message, kind, counterListingId, pointsAmount } = body as {
+    const { message, kind, counterListingId } = body as {
       message?: string;
       kind?: OfferKind;
       counterListingId?: string;
-      pointsAmount?: number;
     };
 
     if (!message) return jsonError("Falta el campo message");
@@ -45,14 +44,22 @@ export async function POST(request: Request, { params }: Params) {
 
     let resolvedPointsAmount: number | null = null;
     if (offerKind === "POINTS") {
-      resolvedPointsAmount = pointsAmount && pointsAmount > 0 ? pointsAmount : listing.pointsValue;
+      // Se paga el valor que fijó el dueño (el cliente no puede proponer menos).
+      resolvedPointsAmount = listing.pointsValue;
       if (!resolvedPointsAmount || resolvedPointsAmount <= 0) {
         return jsonError("La publicación no tiene un valor en puntos válido");
+      }
+      const buyer = await prisma.user.findUnique({ where: { id: payload.userId }, select: { pointsBalance: true } });
+      if (!buyer || buyer.pointsBalance < resolvedPointsAmount) {
+        return jsonError(
+          `No tienes puntos suficientes: necesitas ${resolvedPointsAmount} y tienes ${buyer?.pointsBalance ?? 0}`
+        );
       }
     }
 
     let resolvedCounterListingId: string | null = null;
-    if (counterListingId) {
+    // En un canje con puntos no se entrega ninguna publicación a cambio.
+    if (counterListingId && offerKind === "DIRECT") {
       const counter = await prisma.listing.findUnique({ where: { id: counterListingId } });
       if (!counter) return jsonError("counterListingId no existe", 404);
       if (counter.ownerId !== payload.userId) {

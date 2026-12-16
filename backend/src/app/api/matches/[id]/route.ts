@@ -26,6 +26,8 @@ export async function GET(request: Request, { params }: Params) {
     return NextResponse.json({
       id: view.id,
       createdAt: view.createdAt,
+      tradedAt: view.tradedAt,
+      tradePoints: view.tradePoints,
       otherUser: otherUser ?? { id: view.otherUserId, name: "Usuario" },
       myListing: view.myListing,
       theirListing: view.theirListing,

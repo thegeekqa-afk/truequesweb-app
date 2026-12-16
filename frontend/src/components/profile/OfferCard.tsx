@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Coins, MessageSquareText } from "lucide-react";
+import { Coins, MessageSquareText, MessagesSquare } from "lucide-react";
 import { ListingImage } from "@/components/ListingImage";
 import { PublishedAt } from "@/components/PublishedAt";
 import { Button } from "@/components/ui/button";
@@ -131,7 +131,17 @@ export function OfferCard({
               </Button>
             </div>
           ) : (
-            <StatusPill status={offer.status} />
+            <div className="flex flex-wrap items-center gap-3">
+              <StatusPill status={offer.status} />
+              {offer.status === "ACCEPTED" && offer.match && (
+                <Link
+                  to={`/matches/${offer.match.id}`}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-300 hover:underline"
+                >
+                  <MessagesSquare className="h-3.5 w-3.5" /> Ir al chat del trueque
+                </Link>
+              )}
+            </div>
           )}
         </div>
       </div>

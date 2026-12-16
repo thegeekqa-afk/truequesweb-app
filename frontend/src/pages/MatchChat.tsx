@@ -58,7 +58,7 @@ export function MatchChat() {
       <h1 className="mb-3 text-xl font-semibold text-white">
         {match ? `Chat con ${match.otherUser.name}` : "Chat"}
       </h1>
-      {match && (match.myListing || match.theirListing) && <MatchItemsBanner match={match} />}
+      {match && (match.myListing || match.theirListing || match.tradedAt) && <MatchItemsBanner match={match} />}
       <div className="flex-1 space-y-3 overflow-y-auto rounded-2xl border border-white/10 bg-ink-800/60 p-4">
         {messages.map((m) => (
           <div
@@ -77,7 +77,7 @@ export function MatchChat() {
       </div>
       <form onSubmit={handleSubmit} className="mt-3 flex gap-2">
         <Input placeholder="Escribe un mensaje..." value={text} onChange={(e) => setText(e.target.value)} />
-        <Button type="submit" disabled={!text.trim()}>
+        <Button type="submit" disabled={!text.trim()} aria-label="Enviar mensaje">
           <Send className="h-4 w-4" />
         </Button>
       </form>

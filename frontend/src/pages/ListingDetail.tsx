@@ -220,6 +220,13 @@ export function ListingDetail() {
                   </span>
                 </div>
               )}
+              {mode === "POINTS" && (
+                <p className="-mt-2 text-xs text-neutral-500">
+                  {user.pointsBalance >= (listing.pointsValue ?? 0)
+                    ? "Los puntos se descuentan de tu perfil y pasan al del dueño solo cuando acepte la propuesta."
+                    : `Te faltan ${(listing.pointsValue ?? 0) - user.pointsBalance} puntos para este canje.`}
+                </p>
+              )}
 
               {mode === "DIRECT" && (
                 <div>

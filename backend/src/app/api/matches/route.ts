@@ -10,7 +10,8 @@ export async function GET(request: Request) {
 
     const matches = await prisma.match.findMany({
       where: { OR: [{ userAId: payload.userId }, { userBId: payload.userId }] },
-      orderBy: { createdAt: "desc" },
+      // Los trueques recién aceptados también suben al principio.
+      orderBy: [{ tradedAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
       include: {
         ...matchInclude,
         chatMessages: { orderBy: { createdAt: "desc" }, take: 1 },
@@ -27,6 +28,8 @@ export async function GET(request: Request) {
     const result = views.map(({ view, last }) => ({
       id: view.id,
       createdAt: view.createdAt,
+      tradedAt: view.tradedAt,
+      tradePoints: view.tradePoints,
       otherUser: userById.get(view.otherUserId) ?? { id: view.otherUserId, name: "Usuario" },
       myListing: view.myListing,
       theirListing: view.theirListing,

@@ -75,6 +75,11 @@ describe("OfferCard (propuestas del perfil)", () => {
     expect(screen.getByText("Aceptada")).toBeInTheDocument();
   });
 
+  it("aceptada: enlaza al chat del trueque en Matches", () => {
+    renderCard(makeOffer({ status: "ACCEPTED", match: { id: "m7" } }), "sent");
+    expect(screen.getByRole("link", { name: /Ir al chat del trueque/ })).toHaveAttribute("href", "/matches/m7");
+  });
+
   it("enviada: la miniatura es la publicación que pedí", () => {
     renderCard(makeOffer(), "sent");
     const card = screen.getByTestId("offer-card");

@@ -80,3 +80,42 @@ test.describe("Perfil", { tag: "@smoke" }, () => {
     await expect(profile.listingsCount).toHaveText("1 publicación");
   });
 });
+
+test.describe("Aceptar un trueque", { tag: "@smoke" }, () => {
+  test("lleva el trueque a Matches con su fecha, el chat y 10 puntos para cada uno", async ({ page, api, user, loginAs }) => {
+    const sender = await api.register("Ofertante");
+    const mine = await api.createListing(user, { title: "Tabla de surf" });
+    const theirs = await api.createListing(sender, { title: "Bicicleta plegable" });
+    await expectStatus(
+      await api.post(`/listings/${mine.id}/offers`, { message: "¿Te sirve?", counterListingId: theirs.id }, sender),
+      201
+    );
+    await loginAs(user);
+
+    const profile = new ProfilePage(page);
+    await profile.open("recibidas");
+    await profile.offers.first().getByRole("button", { name: "Aceptar" }).click();
+
+    const status = page.getByRole("status");
+    await expect(status).toContainText("¡Trueque aceptado! Ambos ganaron 10 puntos");
+    await expect(page.getByText("10 pts", { exact: true }).first()).toBeVisible();
+
+    await status.getByRole("link", { name: /Ir al chat/ }).click();
+    await expect(page).toHaveURL(/\/matches\/[\w-]+$/);
+    await expect(page.getByText(/Trueque aceptado el/)).toBeVisible();
+    await expect(page.locator("time").first()).toHaveText(DATE);
+    await expect(page.getByText("Recibes")).toBeVisible();
+    await expect(page.getByText("Bicicleta plegable").first()).toBeVisible();
+    await expect(page.getByText(/Acepté tu propuesta/)).toBeVisible();
+
+    await page.getByPlaceholder("Escribe un mensaje...").fill("¿Nos vemos el sábado?");
+    await page.getByRole("button", { name: /Enviar/ }).click();
+    await expect(page.getByText("¿Nos vemos el sábado?")).toBeVisible();
+
+    await page.goto("/matches");
+    const item = page.getByTestId("match-item").first();
+    await expect(item).toContainText(sender.user.name);
+    await expect(item).toContainText("Trueque");
+    await expect(item.locator("time")).toHaveText(DATE);
+  });
+});

@@ -74,7 +74,7 @@ test.describe("Páginas públicas", { tag: ["@smoke", "@readonly"] }, () => {
   test("cómo funciona: explica el flujo completo", async ({ page }) => {
     await page.goto("/como-funciona");
     await expect(page.getByRole("heading", { level: 1, name: /Cómo funciona/ })).toBeVisible();
-    for (const step of ["Publica", "Explora", "Descubrir", "Match", "Chatea", "Acuerden"]) {
+    for (const step of ["Publica", "Explora", "Descubrir", "Match", "Chatea", "acepta trueques"]) {
       await expect(page.getByRole("heading", { level: 2, name: new RegExp(step) })).toBeVisible();
     }
   });

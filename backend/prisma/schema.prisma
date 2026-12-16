@@ -164,6 +164,7 @@ model Offer {
   counterListingId String?
   createdAt        DateTime     @default(now())
   respondedAt      DateTime?
+  match            Match?
 
   @@index([listingId])
   @@index([senderId])
@@ -205,6 +206,12 @@ model Match {
   listingB     Listing?      @relation("MatchListingB", fields: [listingBId], references: [id], onDelete: SetNull)
   listingBId   String?
   createdAt    DateTime      @default(now())
+  // Cuando el match viene de aceptar una propuesta: fecha del trueque, la
+  // propuesta aceptada y los puntos pagados (si fue un canje con puntos).
+  tradedAt     DateTime?
+  offer        Offer?        @relation(fields: [offerId], references: [id], onDelete: SetNull)
+  offerId      String?       @unique
+  tradePoints  Int?
   chatMessages ChatMessage[]
 
   @@unique([userAId, userBId])

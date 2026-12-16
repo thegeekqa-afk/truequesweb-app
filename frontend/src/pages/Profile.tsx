@@ -3,6 +3,7 @@ import { Link, Navigate, NavLink, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   Coins,
+  Handshake,
   Heart,
   Inbox,
   KeyRound,
@@ -45,6 +46,7 @@ export function Profile() {
   const [ledger, setLedger] = useState<PointsLedgerEntry[]>([]);
   const [impact, setImpact] = useState<ImpactSummary | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [accepted, setAccepted] = useState<{ matchId: string; bonusPoints: number } | null>(null);
   const navRef = useRef<HTMLElement>(null);
 
   // En móvil el menú es una fila con scroll horizontal: deja visible la sección activa.
@@ -72,13 +74,19 @@ export function Profile() {
 
   async function handleAccept(offerId: string) {
     setActionError(null);
+    setAccepted(null);
     try {
-      await api.post(`/offers/${offerId}/accept`);
+      const res = await api.post<{ matchId: string; bonusPoints: number }>(`/offers/${offerId}/accept`);
+      setAccepted({ matchId: res.matchId, bonusPoints: res.bonusPoints });
       refreshOffers();
       refreshListings();
       refreshUser();
-    } catch {
-      setActionError("No se pudo aceptar la oferta (puede que el remitente ya no tenga puntos suficientes).");
+    } catch (err) {
+      setActionError(
+        err instanceof ApiError
+          ? err.message
+          : "No se pudo aceptar la oferta (puede que el remitente ya no tenga puntos suficientes)."
+      );
     }
   }
 
@@ -180,6 +188,22 @@ export function Profile() {
           </div>
 
           {actionError && <p className="mb-4 text-sm text-red-400">{actionError}</p>}
+          {accepted && current.key === "recibidas" && (
+            <div
+              role="status"
+              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-lime-400/25 bg-lime-400/5 p-4 text-sm"
+            >
+              <p className="flex items-center gap-2 text-lime-200">
+                <Handshake className="h-5 w-5 shrink-0" />
+                ¡Trueque aceptado! Ambos ganaron {accepted.bonusPoints} puntos. Ya pueden acordar la entrega en el chat.
+              </p>
+              <Link to={`/matches/${accepted.matchId}`}>
+                <Button size="sm">
+                  <MessagesSquare className="h-4 w-4" /> Ir al chat
+                </Button>
+              </Link>
+            </div>
+          )}
 
           {current.key === "resumen" && (
             <Summary
