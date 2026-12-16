@@ -10,7 +10,9 @@
     "db:migrate:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
     "db:seed:prod": "tsx prisma/seed-production.ts",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "copy:frontend": "node scripts/copy-frontend-build.mjs",
+    "build:production": "prisma generate && prisma migrate deploy && npm run db:seed:prod && next build"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

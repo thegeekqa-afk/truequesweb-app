@@ -4,112 +4,107 @@ Guía para desplegar Truequesweb usando el sistema de **Web Apps Hosting** de Ho
 (detecta el framework automáticamente y hace auto-deploy en cada push a GitHub), con
 el repo privado `https://github.com/thegeekqa-afk/truequesweb-app`.
 
-## Arquitectura
+## Arquitectura: todo en una sola Web App
 
-Hostinger exige **una "Web App" por sitio/dominio**, cada una apuntando a una carpeta
-(`Root directory`) del repo. Como este es un monorepo con `frontend/` y `backend/`
-separados, se crean **dos Web Apps independientes** desde el mismo repositorio:
+El backend (Next.js) sirve tanto la API (`/api/*`) como el frontend ya compilado
+(React/Vite), así que **todo el proyecto se despliega como una única Web App**, en
+un solo dominio, sin CORS, sin subdominio aparte y sin segundo deploy.
 
-| Parte | Root directory | Framework detectado | Dominio |
-|---|---|---|---|
-| Frontend (Vite + React) | `frontend` | Vite | `https://truequesweb.geekqa.net` |
-| Backend (API Next.js) | `backend` | Next.js | `https://api.truequesweb.geekqa.net` (subdominio) |
+Cómo funciona: el build de producción compila el frontend (`frontend/dist`), lo
+copia dentro de `backend/public/`, y Next.js lo sirve — una ruta catch-all
+(`backend/src/app/[[...slug]]/route.ts`) devuelve `index.html` para cualquier ruta
+que no sea `/api/*` ni un archivo estático, para que React Router resuelva las rutas
+del lado del cliente (ej. `/catalogo/123`) igual al recargar la página.
 
-La base de datos sigue siendo un MySQL normal de hPanel (esto no cambió).
+| Qué | Dónde |
+|---|---|
+| App completa (frontend + API) | `https://truequesweb.geekqa.net` |
+| Base de datos | MySQL de hPanel |
 
-Como quedan en dominios distintos, el frontend llama a la API por **URL absoluta**
-(`VITE_API_URL`) y el backend solo acepta peticiones de ese origen (`CORS_ORIGIN`) —
-ya soportado en el código (`backend/next.config.mjs`, `frontend/src/lib/apiClient.ts`).
+Como todo vive en el mismo dominio, las llamadas del frontend a la API son relativas
+(`/api/...`, igual que en desarrollo) — no hace falta `VITE_API_URL`, `CORS_ORIGIN`
+ni `PUBLIC_BACKEND_URL` en este modo (el código los sigue soportando por si en el
+futuro se separan en dos dominios, pero no son necesarios aquí).
 
 ## Requisitos previos
 
-- Plan Hostinger Business con **Web Apps Hosting** habilitado (lo que ya tienes).
-- El dominio `geekqa.net` agregado en hPanel.
+- Plan Hostinger Business con **Web Apps Hosting**.
+- Dominio `geekqa.net` agregado en hPanel.
 - Repo `thegeekqa-afk/truequesweb-app` (ya existe, con el código subido).
 
 ## Paso 1 — Base de datos MySQL
 
-hPanel → **Bases de datos → Bases de datos MySQL**:
-1. Crea una base (anota el nombre completo, suele llevar prefijo tipo `u123456789_`).
-2. Crea un usuario con todos los privilegios sobre esa base.
-3. Anota el **host** que muestre el panel (normalmente `localhost`).
+Ya hecho:
+- Base: `u785806933_truequeswebdb`
+- Usuario: `u785806933_truequesdbuser`
+- Host: `localhost` (app y base viven en el mismo servidor)
 
-## Paso 2 — Subdominio para la API
+## Paso 2 — Crear la Web App
 
-Antes de crear la Web App del backend, crea el subdominio como su propio sitio:
-hPanel → **Dominios → Subdominios** → crea `api.truequesweb.geekqa.net`. (Hostinger
-requiere que un subdominio exista como sitio propio antes de enlazarle una Web App,
-no se puede apuntar a una subcarpeta.)
+hPanel → **Sitios web → Crear sitio web → Web App → Importar repositorio de Git**
+(no uses "Avanzado → Git" de un sitio ya creado — ese flujo es para sitios
+PHP/estáticos genéricos y no corre `npm`/Next.js, solo clona y publica archivos).
 
-## Paso 3 — Web App del backend (API)
-
-hPanel → **Sitios web → Crear sitio → Web App → Importar repositorio de Git**:
 1. Autoriza el acceso a GitHub y elige `thegeekqa-afk/truequesweb-app`, rama `master`.
-2. **Root directory**: `backend`.
-3. **Framework**: debería detectar `Next.js` solo. Si no, selecciónalo a mano.
-4. **Build command** — reemplázalo por esta cadena completa (hace falta correr Prisma antes del build):
+2. **Root directory**: `.` (la raíz del repo — se necesita acceso tanto a `frontend/` como a `backend/` durante el build).
+3. **Framework**: puede que lo detecte como "Next.js" o pida "Other" por ser un monorepo; en ese caso completa los campos siguientes a mano.
+4. **Build command**:
    ```
-   npm install && npx prisma generate && npx prisma migrate deploy && npm run db:seed:prod && npm run build
+   npm install && npm run build:production
    ```
-5. **Entry file / start command**: deja el que Next.js detecte por defecto. Si el panel
-   pide un archivo de entrada manual (puede pasar porque este backend es solo API, sin
-   páginas), usa `server.js` — ya está incluido en el repo para ese caso.
-6. **Variables de entorno** (sección "Build and output settings" → Add): copia los
-   valores de `backend/.env.production.example` con datos reales:
-   - `DATABASE_URL` (del paso 1)
-   - `JWT_SECRET` (genera uno nuevo, distinto al de desarrollo)
-   - `CORS_ORIGIN=https://truequesweb.geekqa.net`
-   - `PUBLIC_BACKEND_URL=https://api.truequesweb.geekqa.net`
-7. **Conectar dominio**: `api.truequesweb.geekqa.net` (el subdominio del paso 2).
-8. Guarda y despliega. Revisa el log de build.
-
-`npm run db:seed:prod` solo siembra ciudades/categorías (idempotente, seguro en cada
-deploy) — nunca crea cuentas, a diferencia de `npm run db:seed` que es solo para desarrollo.
-
-## Paso 4 — Web App del frontend
-
-Repite el asistente, esta vez:
-1. Mismo repositorio, misma rama.
-2. **Root directory**: `frontend`.
-3. **Framework**: `Vite` (autodetectado).
-4. **Build command**: el que proponga por defecto (`npm install && npm run build`) está bien.
-5. **Output directory**: `dist` (autodetectado).
-6. **Variables de entorno**: agrega `VITE_API_URL=https://api.truequesweb.geekqa.net/api`.
-   Importante: por ser una variable `VITE_*`, se incorpora en el build — si la cambias
-   después hace falta un redeploy, no solo reiniciar.
+5. **Output / Entry file**: fija el **Entry file / Startup file** a `backend/server.js` (incluido en el repo, ya preparado para esto).
+6. **Variables de entorno** (Build and output settings → Add):
+   ```
+   DATABASE_URL=mysql://u785806933_truequesdbuser:TU_CONTRASEÑA@localhost:3306/u785806933_truequeswebdb
+   JWT_SECRET=***REMOVED***
+   ```
+   (No hace falta `CORS_ORIGIN`, `VITE_API_URL` ni `PUBLIC_BACKEND_URL` en este modo.)
 7. **Conectar dominio**: `truequesweb.geekqa.net`.
-8. Guarda y despliega.
+8. Guarda y despliega. Revisa el log del build.
 
-## Paso 5 — Auto-deploy
+## Paso 3 — Auto-deploy
 
-A partir de aquí, **cada `git push` a `master` dispara un build y deploy automático**
-en ambas Web Apps (Hostinger detecta qué cambió). No hace falta ningún paso manual
-adicional ni GitHub Actions.
+Cada `git push` a `master` dispara un build y deploy automático. No hace falta ningún
+GitHub Action ni script manual adicional.
 
-## Paso 6 — SSL
+## Paso 4 — SSL
 
-hPanel → **Seguridad → SSL**: activa el certificado gratuito para `truequesweb.geekqa.net`
-y para `api.truequesweb.geekqa.net`. Se renueva solo.
+hPanel → **Seguridad → SSL**: activa el certificado gratuito para `truequesweb.geekqa.net`.
 
 ## Verificación final
 
-- `https://truequesweb.geekqa.net` carga la app.
-- `https://api.truequesweb.geekqa.net/api/categories` devuelve JSON (no HTML de error).
-- Registro/login funcionan — si fallan por CORS, revisa que `CORS_ORIGIN` sea exactamente
-  `https://truequesweb.geekqa.net` (sin barra final) y que `VITE_API_URL` apunte al dominio
-  correcto con `/api` al final.
-- Crear una publicación con foto: la imagen debe cargar desde `https://api.truequesweb.geekqa.net/uploads/...`.
-- Si quieres datos de ejemplo (usuario y publicaciones demo) en este entorno, corre
-  `npm run db:seed` una sola vez a mano desde tu máquina apuntando a la base de producción
-  y cambia esa contraseña después — es pública en el repo (`demo12345`).
+- `https://truequesweb.geekqa.net` carga la app (Home).
+- `https://truequesweb.geekqa.net/api/categories` devuelve JSON.
+- Navegar a una ruta del cliente y recargar la página (ej. `/catalogo`) debe seguir
+  mostrando la app, no un 404 — confirma que el catch-all está sirviendo bien el SPA.
+- Registro/login funcionan.
+- Crear una publicación con foto: debe cargar desde `https://truequesweb.geekqa.net/uploads/...`.
+- `npm run build:production` corre `db:seed:prod` en cada deploy — solo siembra
+  ciudades/categorías (idempotente), nunca crea cuentas. Si quieres datos de ejemplo
+  (usuario y publicaciones demo) en este entorno, corre `npm run db:seed` una sola
+  vez a mano apuntando a la base de producción y cambia esa contraseña después — es
+  pública en el repo (`demo12345`).
 
 ## Troubleshooting
 
-- **Build falla en el backend**: revisa el log — la causa más común es `DATABASE_URL`
-  mal copiada o el usuario de MySQL sin privilegios sobre esa base.
-- **CORS bloqueado en el navegador**: `CORS_ORIGIN` debe ser el origen exacto del
-  frontend (protocolo + dominio, sin ruta ni barra final).
-- **Las imágenes no cargan**: falta `PUBLIC_BACKEND_URL` en las variables del backend,
-  o no coincide con el dominio real de la API.
-- **El backend no arranca aunque el build es exitoso**: prueba fijando el "Entry file"
-  manualmente a `server.js` en la configuración de la Web App.
+- **Build falla**: revisa el log — causa típica: `DATABASE_URL` mal copiada, o el
+  usuario de MySQL sin privilegios completos sobre esa base.
+- **La app no arranca aunque el build fue exitoso**: confirma que el Entry file sea
+  exactamente `backend/server.js` (ruta relativa a la raíz del repo).
+- **`/catalogo` (o cualquier ruta del cliente) da 404 al recargar**: significa que
+  `backend/public/index.html` no se copió — revisa que el build command haya corrido
+  completo (`npm run build:production` incluye el paso de copiar el frontend) y no
+  se haya cortado antes.
+- **Imágenes subidas no cargan**: revisa que `backend/public/uploads/` exista y tenga
+  permisos de escritura en el servidor.
+
+## Probarlo en local antes de cada deploy importante
+
+```powershell
+npm run build:production
+cd backend
+node server.js
+```
+
+Abre `http://localhost:3000` — debe verse igual que en producción (API + frontend
+juntos, en el mismo puerto).

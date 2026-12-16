@@ -12,6 +12,9 @@ frontend/.vite/
 backend/.next/
 backend/public/uploads/*
 !backend/public/uploads/.gitkeep
+# build del frontend copiado a public/ por copy-frontend-build.mjs (deploy unificado)
+backend/public/index.html
+backend/public/assets/
 
 # prisma
 backend/prisma/*.db

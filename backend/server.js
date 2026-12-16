@@ -5,7 +5,9 @@ const { createServer } = require("http");
 const next = require("next");
 
 const port = process.env.PORT || 3000;
-const app = next({ dev: false });
+// dir: __dirname para que encuentre .next/ y public/ sin importar desde
+// qué carpeta lo invoque el panel de hosting.
+const app = next({ dev: false, dir: __dirname });
 const handle = app.getRequestHandler();
 
 app.prepare().then(() => {
