@@ -10,6 +10,11 @@ const { createServer } = require("http");
 const next = require("next");
 const { loadEnvConfig } = require("@next/env");
 
+// El panel puede arrancar este archivo desde otra carpeta (p. ej. la raíz del
+// repo). Las rutas usan process.cwd() para public/index.html (catch-all del
+// SPA) y public/uploads, así que se fija el cwd a backend/ antes de nada.
+process.chdir(__dirname);
+
 // Carga .env/.env.production igual que lo hace "next dev"/"next build", pero
 // un custom server no lo hace solo: hace falta cargarlo explícitamente ANTES
 // de leer process.env más abajo. Si la variable ya viene del sistema (como en
