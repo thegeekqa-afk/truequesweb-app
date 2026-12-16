@@ -36,7 +36,6 @@ async function main() {
       city: "Madrid",
       pointsValue: 40,
       allowPoints: true,
-      allowHybrid: true,
     },
     {
       title: "Consola retro con 2 mandos",
@@ -47,7 +46,6 @@ async function main() {
       city: "Barcelona",
       pointsValue: 35,
       allowPoints: true,
-      allowHybrid: false,
     },
     {
       title: "Colección de cómics (20 unidades)",
@@ -58,7 +56,6 @@ async function main() {
       city: "Valencia",
       pointsValue: 20,
       allowPoints: true,
-      allowHybrid: false,
     },
     {
       title: "Set de ollas antiadherentes",
@@ -69,7 +66,6 @@ async function main() {
       city: "Sevilla",
       pointsValue: 25,
       allowPoints: false,
-      allowHybrid: true,
     },
     {
       title: "Figuras de colección edición limitada",
@@ -80,7 +76,6 @@ async function main() {
       city: "Ciudad de México",
       pointsValue: 30,
       allowPoints: true,
-      allowHybrid: false,
     },
     {
       title: "Chaqueta de cuero talla L",
@@ -91,7 +86,6 @@ async function main() {
       city: "Bogotá",
       pointsValue: 15,
       allowPoints: true,
-      allowHybrid: false,
     },
   ];
 
@@ -108,7 +102,6 @@ async function main() {
         ...cityFields(l.city),
         pointsValue: l.pointsValue,
         allowPoints: l.allowPoints,
-        allowHybrid: l.allowHybrid,
         ownerId: demoUser.id,
         categoryId: byCategory(l.categorySlug),
       },
@@ -129,7 +122,6 @@ async function main() {
         ...cityFields("Madrid"),
         pointsValue: 20,
         allowPoints: true,
-        allowHybrid: false,
         ownerId: demoUser.id,
         categoryId: byCategory("servicios"),
       },

@@ -4,10 +4,10 @@ Truequesweb tiene tres niveles de pruebas. Corren en GitHub Actions en cada push
 
 | Nivel | Herramienta | Dónde vive | Qué cubre | Necesita |
 |---|---|---|---|---|
-| Unitarias backend | Vitest | `backend/tests/unit` | Lógica de `src/lib` y route handlers con Prisma simulado: validaciones de publicación, match, puntos, subida y entrega de fotos, auth | Nada |
-| Unitarias frontend | Vitest + Testing Library (jsdom) | `frontend/src/**/*.test.tsx` | Utilidades, cliente de API y componentes: estrellas, tarjeta del catálogo, animación de match, filtros, foto con respaldo, footer | Nada |
+| Unitarias backend | Vitest | `backend/tests/unit` | Lógica de `src/lib` y route handlers con Prisma simulado: auth y recuperación de contraseña, publicaciones, propuestas y aceptación, puntos, matches, notificaciones, deseos, likes, descubrir, fotos y correo | Nada |
+| Unitarias frontend | Vitest + Testing Library (jsdom) | `frontend/src/**/*.test.tsx` | Utilidades, cliente de API, componentes y páginas: catálogo, paginador, campanita, perfil, propuestas, publicar, deseos, recuperar contraseña | Nada |
 | API | Playwright (`request`) | `tests/api` | Contrato y reglas de negocio de `/api` contra el servidor real con MySQL | Build + MySQL |
-| Smoke de UI | Playwright (Chromium) | `tests/e2e` | Rutas principales en el navegador: home, catálogo, cómo funciona, registro/login, publicar, match + chat | Build + MySQL |
+| Smoke de UI | Playwright (Chromium) | `tests/e2e` | Rutas principales en el navegador: páginas públicas, registro y login, publicar, perfil, match y chat, deseos y canje con puntos | Build + MySQL |
 
 ## Estructura
 
