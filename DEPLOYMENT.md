@@ -48,19 +48,31 @@ PHP/estáticos genéricos y no corre `npm`/Next.js, solo clona y publica archivo
 1. Autoriza el acceso a GitHub y elige `thegeekqa-afk/truequesweb-app`, rama `master`.
 2. **Root directory**: `.` (la raíz del repo — se necesita acceso tanto a `frontend/` como a `backend/` durante el build).
 3. **Framework**: puede que lo detecte como "Next.js" o pida "Other" por ser un monorepo; en ese caso completa los campos siguientes a mano.
-4. **Build command**:
-   ```
-   npm install && npm run build:production
-   ```
-5. **Output / Entry file**: fija el **Entry file / Startup file** a `backend/server.js` (incluido en el repo, ya preparado para esto).
+4. **Build command**: en algunas cuentas este campo es un dropdown limitado (solo
+   `None` / scripts sueltos) y no deja escribir un comando libre. **Elige `None`** —
+   no hace falta, el build se dispara solo (ver más abajo).
+5. **Entry file / Startup file**: `backend/server.js` (incluido en el repo).
 6. **Variables de entorno** (Build and output settings → Add):
    ```
    DATABASE_URL=mysql://u785806933_truequesdbuser:TU_CONTRASEÑA@localhost:3306/u785806933_truequeswebdb
    JWT_SECRET=***REMOVED***
+   RUN_BUILD_ON_INSTALL=true
    ```
    (No hace falta `CORS_ORIGIN`, `VITE_API_URL` ni `PUBLIC_BACKEND_URL` en este modo.)
 7. **Conectar dominio**: `truequesweb.geekqa.net`.
 8. Guarda y despliega. Revisa el log del build.
+
+### Por qué funciona con "Build command: None"
+
+Si el panel no deja escribir un build command libre, el truco es no depender de
+ese campo: `npm install` **siempre** se corre (con cualquier opción elegida ahí,
+incluso "None"), y npm tiene un hook estándar, `postinstall`, que se dispara
+automáticamente después de cada `npm install` sin que el panel tenga que saber
+nada de él. El repo ya trae ese hook (`scripts/postinstall.js`): si ve la variable
+de entorno `RUN_BUILD_ON_INSTALL=true`, corre todo el build de producción
+(frontend + copiarlo a `backend/public` + Prisma + `next build`); si no la ve
+(como en tu máquina en desarrollo), no hace nada. Por eso esa variable es
+obligatoria en las variables de entorno del paso 6 — sin ella, el build nunca corre.
 
 ## Paso 3 — Auto-deploy
 
@@ -89,6 +101,16 @@ hPanel → **Seguridad → SSL**: activa el certificado gratuito para `truequesw
 
 - **Build falla**: revisa el log — causa típica: `DATABASE_URL` mal copiada, o el
   usuario de MySQL sin privilegios completos sobre esa base.
+- **El log no muestra nada de "RUN_BUILD_ON_INSTALL=true -> corriendo build..."**:
+  la variable de entorno no quedó guardada antes del deploy, o el panel corrió
+  `npm install` con alguna bandera que salta `postinstall` — revisa que la variable
+  esté bien escrita (sin comillas, sin espacios) y vuelve a desplegar.
+- **Falla con "tsc: not found", "vite: not found" o "prisma: not found"**: el panel
+  instaló solo dependencias de producción (`--omit=dev`), pero el build necesita
+  `typescript`, `vite` y `prisma` (son devDependencies). Busca una opción tipo
+  "Include dev dependencies" / "Install command" en la configuración de la Web App
+  y actívala, o cambia el Install command a `npm install --include=dev` si el
+  campo lo permite.
 - **La app no arranca aunque el build fue exitoso**: confirma que el Entry file sea
   exactamente `backend/server.js` (ruta relativa a la raíz del repo).
 - **`/catalogo` (o cualquier ruta del cliente) da 404 al recargar**: significa que

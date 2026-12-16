@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "concurrently -n backend,frontend -c blue,green \"npm:dev -w backend\" \"npm:dev -w frontend\"",
     "build": "npm run build:production",
+    "postinstall": "node scripts/postinstall.js",
     "build:production": "npm run build -w frontend && npm run copy:frontend -w backend && npm run build:production -w backend",
     "db:start": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/start-mysql.ps1",
     "db:stop": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/stop-mysql.ps1"
