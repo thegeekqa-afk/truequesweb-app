@@ -35,15 +35,18 @@ test.describe("Páginas públicas", { tag: ["@smoke", "@readonly"] }, () => {
     expect(box?.y).toBeLessThan(page.viewportSize()!.height);
   });
 
-  test("home: el título se reduce al hacer scroll", async ({ page }) => {
-    const home = new HomePage(page);
-    await home.goto();
-    await expect(home.title).toBeVisible();
-    const before = await home.titleFontSize();
-    const scrolled = await home.scrollDown();
-    const expected = before * HomePage.expectedTitleScale(scrolled);
-    await expect.poll(() => home.titleFontSize()).toBeCloseTo(expected, 0);
-    expect(expected).toBeLessThan(before * 0.85);
+  test.describe("con ventana baja (siempre hay margen de scroll, aun sin publicaciones)", () => {
+    test.use({ viewport: { width: 1280, height: 420 } });
+
+    test("home: el título se reduce al hacer scroll", async ({ page }) => {
+      const home = new HomePage(page);
+      await home.gotoAndWaitForListings();
+      const before = await home.titleFontSize();
+      const scrolled = await home.scrollDown();
+      const expected = before * HomePage.expectedTitleScale(scrolled);
+      await expect.poll(() => home.titleFontSize()).toBeCloseTo(expected, 0);
+      expect(expected).toBeLessThan(before * 0.85);
+    });
   });
 
   test("catálogo: filtros y tarjetas con dueño, estado y bandera", async ({ page }) => {

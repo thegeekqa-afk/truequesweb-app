@@ -20,10 +20,23 @@ export class HomePage extends BasePage {
     return this.title.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
   }
 
-  /** Baja hasta el final (o hasta 600px) y devuelve cuánto se desplazó realmente. */
+  /** Abre la portada y espera a que carguen las destacadas (cambian la altura de la página). */
+  async gotoAndWaitForListings() {
+    const listings = this.page.waitForResponse((r) => r.url().includes("/api/listings"));
+    await this.goto();
+    await listings;
+    await expect(this.title).toBeVisible();
+  }
+
+  /**
+   * Baja con la rueda del mouse (reintentando mientras la página aún se
+   * acomoda) y devuelve cuánto se desplazó realmente.
+   */
   async scrollDown(px = 600) {
-    await this.page.mouse.wheel(0, px);
-    await expect.poll(() => this.page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+    await expect(async () => {
+      await this.page.mouse.wheel(0, px);
+      expect(await this.page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+    }).toPass({ timeout: 10_000 });
     return this.page.evaluate(() => window.scrollY);
   }
 
