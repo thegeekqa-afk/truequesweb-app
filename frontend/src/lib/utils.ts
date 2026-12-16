@@ -39,3 +39,21 @@ export function listingPlace(listing: Pick<Listing, "cityName" | "country" | "ci
     country: listing.country || listing.city?.country || "",
   };
 }
+
+/**
+ * Fecha y hora de publicación en formato corto en español, p. ej.
+ * "16 dic 2026, 10:35". Usa la zona horaria del navegador salvo que se indique.
+ */
+export function formatPublishedAt(iso: string, timeZone?: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("es-ES", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone,
+  }).format(date);
+}

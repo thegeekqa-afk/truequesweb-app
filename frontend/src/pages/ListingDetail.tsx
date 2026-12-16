@@ -12,6 +12,7 @@ import { CountryFlag } from "@/components/CountryFlag";
 import { ListingImage } from "@/components/ListingImage";
 import { MatchCelebration, type CelebrationMatch } from "@/components/MatchCelebration";
 import { ConditionStars } from "@/components/StarRating";
+import { PublishedAt } from "@/components/PublishedAt";
 import { api, ApiError } from "@/lib/apiClient";
 import { useAuth } from "@/lib/authContext";
 import { cn, listingPlace } from "@/lib/utils";
@@ -176,8 +177,11 @@ export function ListingDetail() {
         </div>
       </div>
 
-      <p className="mt-6 text-sm text-neutral-500">
-        Publicado por <span className="font-medium text-neutral-300">{listing.owner.name}</span>
+      <p className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-neutral-500">
+        <span>
+          Publicado por <span className="font-medium text-neutral-300">{listing.owner.name}</span>
+        </span>
+        <PublishedAt iso={listing.createdAt} prefix="el" />
       </p>
 
       {!isOwner && availableModes.length > 0 && (

@@ -43,6 +43,21 @@ test.describe("Datos de referencia", { tag: ["@readonly", "@smoke"] }, () => {
     }
   });
 
+  test("GET /api/listings?pageSize=15 devuelve las 15 más recientes con fecha de publicación", async ({ api }) => {
+    const body = await (await api.get("/listings?page=1&pageSize=15")).json();
+    expect(body.pageSize).toBe(15);
+    expect(body.items.length).toBeLessThanOrEqual(15);
+    expect(body.items.length).toBe(Math.min(15, body.total));
+
+    const dates = body.items.map((l: { createdAt: string }) => l.createdAt);
+    for (const d of dates) expect(new Date(d).toISOString()).toBe(d);
+    expect(dates).toEqual([...dates].sort().reverse());
+  });
+
+  test("pageSize se limita a 50", async ({ api }) => {
+    expect((await (await api.get("/listings?pageSize=500")).json()).pageSize).toBe(50);
+  });
+
   test("una publicación inexistente devuelve 404", async ({ api }) => {
     expect((await api.get("/listings/no-existe")).status()).toBe(404);
   });

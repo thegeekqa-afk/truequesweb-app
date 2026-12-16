@@ -5,11 +5,15 @@ export class HomePage extends BasePage {
   readonly path = "/";
   readonly title;
   readonly featured;
+  readonly counter;
+  readonly featuredCards;
 
   constructor(page: Page) {
     super(page);
     this.title = this.heading(/segunda vida/);
     this.featured = page.getByRole("heading", { name: "Publicaciones destacadas" });
+    this.counter = page.getByText(/publicaci(ón|ones) disponibles?/);
+    this.featuredCards = page.locator("section").filter({ has: this.featured }).locator('a[href^="/catalogo/"]');
   }
 
   async titleFontSize() {

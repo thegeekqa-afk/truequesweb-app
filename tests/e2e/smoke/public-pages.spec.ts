@@ -12,6 +12,29 @@ test.describe("Páginas públicas", { tag: ["@smoke", "@readonly"] }, () => {
     await home.expectFooter();
   });
 
+  test("home: contador de publicaciones y las 15 más recientes con fecha", async ({ page }) => {
+    const home = new HomePage(page);
+    // Se usa la misma respuesta que recibe la página: otras pruebas pueden
+    // estar creando publicaciones en paralelo.
+    const response = page.waitForResponse((r) => r.url().includes("/api/listings?page=1&pageSize=15"));
+    await home.goto();
+    const { total } = await (await response).json();
+
+    await expect(home.counter).toBeVisible();
+    await expect(home.counter).toContainText(new Intl.NumberFormat("es-ES").format(total));
+    await expect(home.featuredCards).toHaveCount(Math.min(15, total));
+    if (total > 0) {
+      await expect(home.featuredCards.first().locator("time")).toHaveText(/\d{1,2} \w{3} \d{4}, \d{2}:\d{2}/);
+    }
+  });
+
+  test("home: las destacadas se ven sin hacer scroll", async ({ page }) => {
+    const home = new HomePage(page);
+    await home.goto();
+    const box = await home.featured.boundingBox();
+    expect(box?.y).toBeLessThan(page.viewportSize()!.height);
+  });
+
   test("home: el título se reduce al hacer scroll", async ({ page }) => {
     const home = new HomePage(page);
     await home.goto();

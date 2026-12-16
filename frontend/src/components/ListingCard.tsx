@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { CountryFlag } from "@/components/CountryFlag";
 import { ListingImage } from "@/components/ListingImage";
 import { ConditionStars } from "@/components/StarRating";
+import { PublishedAt } from "@/components/PublishedAt";
 import { listingPlace } from "@/lib/utils";
 import type { Listing } from "@/types";
 
@@ -56,9 +57,12 @@ export function ListingCard({ listing }: { listing: Listing }) {
               </span>
             </span>
           </div>
-          <div className="mt-2 flex items-center gap-1.5 border-t border-white/5 pt-2 text-xs text-neutral-400">
-            <UserRound className="h-3.5 w-3.5" />
-            <span className="truncate">{listing.owner.name}</span>
+          <div className="mt-2 space-y-1 border-t border-white/5 pt-2 text-xs text-neutral-400">
+            <p className="flex min-w-0 items-center gap-1.5">
+              <UserRound className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{listing.owner.name}</span>
+            </p>
+            <PublishedAt iso={listing.createdAt} className="gap-1.5 text-neutral-500" />
           </div>
         </CardContent>
       </Card>

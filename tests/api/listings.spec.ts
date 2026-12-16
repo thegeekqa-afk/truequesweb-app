@@ -15,6 +15,17 @@ test.describe("Publicaciones", () => {
     expect(listing.city?.name).toBe("Medellín");
   });
 
+  test("registra la fecha y hora de publicación", async ({ api, user }) => {
+    const before = Date.now();
+    const listing = await api.createListing(user);
+    const publishedAt = new Date(listing.createdAt).getTime();
+    // Tolerancia por diferencia de reloj entre el runner y el servidor.
+    expect(Math.abs(publishedAt - before)).toBeLessThan(2 * 60_000);
+
+    const detail = await (await api.get(`/listings/${listing.id}`)).json();
+    expect(detail.createdAt).toBe(listing.createdAt);
+  });
+
   test("una ciudad desconocida se guarda como texto libre sin enlace", async ({ api, user }) => {
     const listing = await api.createListing(user, { country: "Colombia", cityName: "Envigado" });
     expect(listing).toMatchObject({ cityName: "Envigado", cityId: null });

@@ -29,6 +29,13 @@ describe("ListingCard", () => {
     expect(screen.getByText(/Medellín/)).toBeInTheDocument();
   });
 
+  it("muestra la fecha y hora de publicación con un <time> legible por máquinas", () => {
+    const { container } = renderCard(makeListing({ createdAt: "2026-12-15T10:00:00.000Z" }));
+    const time = container.querySelector("time");
+    expect(time).toHaveAttribute("datetime", "2026-12-15T10:00:00.000Z");
+    expect(time?.textContent).toMatch(/^1[56] dic 2026, \d{2}:\d{2}$/);
+  });
+
   it("muestra la distancia cuando viene del filtro por cercanía", () => {
     renderCard(makeListing({ distanceKm: 12 }));
     expect(screen.getByText(/Medellín · 12 km/)).toBeInTheDocument();

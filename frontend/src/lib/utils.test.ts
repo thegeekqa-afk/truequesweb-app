@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CONDITION_BY_STARS, CONDITION_LABELS, CONDITION_STARS, cn, listingPlace } from "@/lib/utils";
+import { CONDITION_BY_STARS, CONDITION_LABELS, CONDITION_STARS, cn, formatPublishedAt, listingPlace } from "@/lib/utils";
 import type { ListingCondition } from "@/types";
 
 describe("escala de estado en estrellas", () => {
@@ -41,5 +41,20 @@ describe("listingPlace", () => {
 describe("cn", () => {
   it("combina clases y resuelve conflictos de Tailwind", () => {
     expect(cn("p-2", false && "hidden", "p-4")).toBe("p-4");
+  });
+});
+
+describe("formatPublishedAt", () => {
+  it("muestra fecha corta y hora de 24h en español", () => {
+    expect(formatPublishedAt("2026-12-16T22:05:00.000Z", "UTC")).toBe("16 dic 2026, 22:05");
+  });
+
+  it("convierte a la zona horaria indicada", () => {
+    // 22:05 UTC = 17:05 en Bogotá (UTC-5)
+    expect(formatPublishedAt("2026-12-16T22:05:00.000Z", "America/Bogota")).toBe("16 dic 2026, 17:05");
+  });
+
+  it("devuelve cadena vacía con una fecha inválida", () => {
+    expect(formatPublishedAt("no-es-fecha")).toBe("");
   });
 });

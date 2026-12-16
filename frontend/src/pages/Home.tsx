@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, useMotionTemplate, useReducedMotion, useScroll, useTransform } from "framer-motion";
-import { ArrowRight, Sparkles } from "lucide-react";
+import { ArrowRight, Package, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ListingCard } from "@/components/ListingCard";
+import { AnimatedCount } from "@/components/AnimatedCount";
 import { api } from "@/lib/apiClient";
 import type { ListingsResponse } from "@/types";
+
+/** Cantidad de publicaciones recientes que muestra la portada. */
+export const FEATURED_COUNT = 15;
 
 const container = {
   hidden: {},
@@ -27,7 +31,10 @@ export function Home() {
   const titleFontSize = useMotionTemplate`calc(var(--hero-title-size) * ${titleScale})`;
 
   useEffect(() => {
-    api.get<ListingsResponse>("/listings?page=1").then(setFeatured).catch(() => {});
+    api
+      .get<ListingsResponse>(`/listings?page=1&pageSize=${FEATURED_COUNT}`)
+      .then(setFeatured)
+      .catch(() => {});
   }, []);
 
   return (
@@ -36,12 +43,12 @@ export function Home() {
         <div className="pointer-events-none absolute -top-24 left-1/4 h-96 w-96 rounded-full bg-brand-500/25 blur-[100px] animate-float" />
         <div className="pointer-events-none absolute top-10 right-1/4 h-80 w-80 rounded-full bg-lime-400/15 blur-[100px] animate-float-delay" />
 
-        <div className="relative mx-auto max-w-6xl px-4 py-24 text-center sm:py-32">
+        <div className="relative mx-auto max-w-6xl px-4 pb-8 pt-12 text-center sm:pb-10 sm:pt-16">
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
-            className="mb-6 inline-flex items-center gap-2 rounded-full border border-brand-400/30 bg-brand-400/10 px-4 py-1.5 text-xs font-medium text-brand-200"
+            className="mb-4 inline-flex items-center gap-2 rounded-full border border-brand-400/30 bg-brand-400/10 px-4 py-1.5 text-xs font-medium text-brand-200"
           >
             <Sparkles className="h-3.5 w-3.5" />
             Economía circular entre personas reales
@@ -52,7 +59,7 @@ export function Home() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
             style={{ fontSize: titleFontSize }}
-            className="font-bold leading-[1.05] tracking-tight text-white [--hero-title-size:2.25rem] sm:[--hero-title-size:3.75rem]"
+            className="font-bold leading-[1.05] tracking-tight text-white [--hero-title-size:2rem] sm:[--hero-title-size:3rem]"
           >
             Dale una <span className="text-gradient">segunda vida</span>
             <br />a tus objetos
@@ -62,7 +69,7 @@ export function Home() {
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.1, ease: [0.16, 1, 0.3, 1] }}
-            className="mx-auto mt-5 max-w-xl text-lg text-neutral-400"
+            className="mx-auto mt-3 max-w-xl text-base text-neutral-400 sm:text-lg"
           >
             Intercambia lo que ya no usas por lo que necesitas. Sin dinero de por
             medio, solo trueques entre personas.
@@ -72,7 +79,7 @@ export function Home() {
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6, delay: 0.2, ease: [0.16, 1, 0.3, 1] }}
-            className="mt-9 flex justify-center gap-3"
+            className="mt-6 flex flex-wrap items-center justify-center gap-3"
           >
             <Link to="/registro">
               <Button size="lg">
@@ -86,12 +93,29 @@ export function Home() {
               </Button>
             </Link>
           </motion.div>
+
+          {featured && (
+            <motion.p
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.3 }}
+              className="mx-auto mt-6 inline-flex items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-neutral-300"
+              aria-live="polite"
+            >
+              <Package className="h-4 w-4 text-brand-300" aria-hidden />
+              <AnimatedCount value={featured.total} className="text-lg font-semibold tabular-nums text-white" />
+              {featured.total === 1 ? "publicación disponible" : "publicaciones disponibles"}
+            </motion.p>
+          )}
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-16">
-        <div className="mb-6 flex items-center justify-between">
-          <h2 className="text-2xl font-semibold text-white">Publicaciones destacadas</h2>
+      <section className="mx-auto max-w-6xl px-4 pb-16 pt-2">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h2 className="text-2xl font-semibold text-white">Publicaciones destacadas</h2>
+            <p className="text-sm text-neutral-400">Las {FEATURED_COUNT} más recientes</p>
+          </div>
           <Link
             to="/catalogo"
             className="group flex items-center gap-1 text-sm font-medium text-brand-300 hover:text-brand-200"
@@ -104,9 +128,9 @@ export function Home() {
           variants={container}
           initial="hidden"
           animate="show"
-          className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4"
+          className="grid grid-cols-1 gap-5 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
         >
-          {featured?.items.slice(0, 4).map((listing) => (
+          {featured?.items.slice(0, FEATURED_COUNT).map((listing) => (
             <motion.div key={listing.id} variants={item}>
               <ListingCard listing={listing} />
             </motion.div>

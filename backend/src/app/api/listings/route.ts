@@ -22,6 +22,16 @@ const listingInclude = {
 };
 
 
+const DEFAULT_PAGE_SIZE = 12;
+const MAX_PAGE_SIZE = 50;
+
+/** pageSize opcional (p. ej. la portada pide las últimas 15); entero entre 1 y 50. */
+function parsePageSize(raw: string | null) {
+  const n = Number(raw);
+  if (!raw || !Number.isInteger(n) || n < 1) return DEFAULT_PAGE_SIZE;
+  return Math.min(n, MAX_PAGE_SIZE);
+}
+
 export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
@@ -30,8 +40,8 @@ export async function GET(request: Request) {
     const type = searchParams.get("type");
     const cityId = searchParams.get("cityId");
     const radiusKm = searchParams.get("radiusKm") ? Number(searchParams.get("radiusKm")) : null;
-    const page = Math.max(1, Number(searchParams.get("page") ?? "1"));
-    const pageSize = 12;
+    const page = Math.max(1, Math.floor(Number(searchParams.get("page"))) || 1);
+    const pageSize = parsePageSize(searchParams.get("pageSize"));
 
     const where = {
       status: "ACTIVE" as const,
