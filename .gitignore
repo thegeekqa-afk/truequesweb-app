@@ -34,3 +34,4 @@ backend/reports/
 frontend/reports/
 tests/reports/
 tests/playwright/.cache/
+backend/.mail-outbox/

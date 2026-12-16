@@ -12,10 +12,13 @@ export function createPrismaMock() {
     findMany: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
     delete: vi.fn(),
+    deleteMany: vi.fn(),
+    createMany: vi.fn(),
     count: vi.fn(),
   });
-  return {
+  const mock = {
     category: model(),
     city: model(),
     like: model(),
@@ -25,7 +28,18 @@ export function createPrismaMock() {
     notification: model(),
     wishlistItem: model(),
     pointsLedgerEntry: model(),
+    offer: model(),
+    listingImage: model(),
+    passwordResetToken: model(),
+    /**
+     * Igual que Prisma: con un arreglo espera todas las operaciones; con una
+     * función la llama pasándole este mismo doble como cliente de la transacción.
+     */
+    $transaction: vi.fn(async (arg: unknown) =>
+      typeof arg === "function" ? (arg as (tx: unknown) => unknown)(mock) : Promise.all(arg as unknown[])
+    ),
   };
+  return mock;
 }
 
 export type PrismaMock = ReturnType<typeof createPrismaMock>;

@@ -1,0 +1,109 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Profile } from "@/pages/Profile";
+import { makeListing } from "@/test/fixtures";
+
+// Igual que el contexto real: el mismo objeto de usuario en cada render.
+const auth = vi.hoisted(() => ({
+  user: { id: "u1", name: "Lucía", email: "lucia@example.test", city: null, pointsBalance: 30 },
+  refreshUser: () => {},
+}));
+vi.mock("@/lib/authContext", () => ({ useAuth: () => auth }));
+
+const json = (body: unknown) => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+
+const received = {
+  id: "o1",
+  message: "Hola",
+  kind: "DIRECT",
+  status: "PENDING",
+  pointsAmount: null,
+  moneyAmountCents: null,
+  escrowStatus: "NONE",
+  createdAt: "2026-12-16T15:30:00.000Z",
+  respondedAt: null,
+  listing: { id: "l1", title: "Nintendo Switch", images: [] },
+  sender: { id: "u2", name: "Beto" },
+  counterListing: { id: "x", title: "Cámara réflex", images: [{ url: "/uploads/listings/c.jpg" }] },
+};
+
+let fetchMock: ReturnType<typeof vi.fn>;
+
+beforeEach(() => {
+  fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url === "/api/me/listings") {
+      return json({
+        items: [makeListing(), makeListing({ id: "l2", title: "Bicicleta" }), makeListing({ id: "l3", status: "TRADED" })],
+        counts: { total: 3, active: 2, inactive: 0, traded: 1 },
+      });
+    }
+    if (url === "/api/offers") return json({ received: [received], sent: [] });
+    if (url === "/api/points/ledger") return json([]);
+    if (url === "/api/impact") return json({ totalCo2Kg: 0, itemsTraded: 0 });
+    if (url === "/api/auth/forgot-password" && init?.method === "POST") {
+      return json({ ok: true, message: "Si el correo está registrado, te enviamos un enlace." });
+    }
+    return json({});
+  });
+  vi.stubGlobal("fetch", fetchMock);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+const renderAt = (path: string) =>
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route path="/perfil/:section?" element={<Profile />} />
+        <Route path="/" element={<p>inicio</p>} />
+      </Routes>
+    </MemoryRouter>
+  );
+
+describe("Perfil", () => {
+  it("muestra el número de publicaciones del usuario", async () => {
+    renderAt("/perfil");
+    expect(await screen.findByTestId("profile-listings-count")).toHaveTextContent("3 publicaciones");
+    expect(await screen.findByRole("link", { name: /^3\s*Publicaciones$/ })).toHaveAttribute(
+      "href",
+      "/perfil/publicaciones"
+    );
+  });
+
+  it("tiene un menú lateral hacia publicaciones y propuestas", async () => {
+    renderAt("/perfil");
+    const nav = screen.getByRole("navigation", { name: "Secciones del perfil" });
+    expect(within(nav).getByRole("link", { name: /Mis publicaciones/ })).toHaveAttribute("href", "/perfil/publicaciones");
+    expect(within(nav).getByRole("link", { name: /Propuestas recibidas/ })).toHaveAttribute("href", "/perfil/recibidas");
+    expect(within(nav).getByRole("link", { name: /Propuestas enviadas/ })).toHaveAttribute("href", "/perfil/enviadas");
+  });
+
+  it("navegar desde el menú cambia de sección", async () => {
+    renderAt("/perfil");
+    fireEvent.click(screen.getByRole("link", { name: /Propuestas recibidas/ }));
+    expect(await screen.findByRole("heading", { name: "Propuestas recibidas" })).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: "Foto de Cámara réflex" })).toBeInTheDocument();
+  });
+
+  it("Mis publicaciones lista todas, con editar y borrar", async () => {
+    renderAt("/perfil/publicaciones");
+    expect(await screen.findByRole("link", { name: "Editar Bicicleta" })).toBeInTheDocument();
+    expect(screen.getAllByTestId("my-listing")).toHaveLength(3);
+    expect(screen.getAllByRole("button", { name: /^Borrar / })).toHaveLength(3);
+  });
+
+  it("recordar contraseña envía el correo al email de la cuenta", async () => {
+    renderAt("/perfil");
+    fireEvent.click(screen.getByRole("button", { name: "Enviarme el correo" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("te enviamos un enlace");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/auth/forgot-password",
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ email: "lucia@example.test" }) })
+    );
+  });
+
+  it("una sección desconocida vuelve al resumen", async () => {
+    renderAt("/perfil/no-existe");
+    expect(await screen.findByRole("heading", { name: "Hola, Lucía" })).toBeInTheDocument();
+  });
+});

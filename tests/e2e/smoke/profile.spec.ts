@@ -1,0 +1,82 @@
+import { expectStatus } from "../../support/api-client";
+import { expect, test } from "../../support/fixtures";
+import { ProfilePage } from "../pages/ProfilePage";
+
+const DATE = /^\d{1,2} [a-z]{3} \d{4}, \d{2}:\d{2}$/;
+
+test.describe("Perfil", { tag: "@smoke" }, () => {
+  test("muestra el número de publicaciones y el menú lateral lleva a cada sección", async ({ page, api, user, loginAs }) => {
+    await api.createListing(user, { title: "Lámpara de pie" });
+    await api.createListing(user, { title: "Mesa de centro" });
+    await loginAs(user);
+
+    const profile = new ProfilePage(page);
+    await profile.open();
+    await expect(profile.listingsCount).toHaveText("2 publicaciones");
+
+    await profile.sidebarLink(/Mis publicaciones/).click();
+    await expect(page).toHaveURL(/\/perfil\/publicaciones$/);
+    await expect(profile.myListings).toHaveCount(2);
+
+    await profile.sidebarLink(/Propuestas enviadas/).click();
+    await expect(page).toHaveURL(/\/perfil\/enviadas$/);
+    await expect(page.getByText("Aún no propones ningún trueque.")).toBeVisible();
+
+    await profile.sidebarLink(/Propuestas recibidas/).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Propuestas recibidas" })).toBeVisible();
+  });
+
+  test("propuestas recibidas: fecha y miniatura de lo que me ofrecen", async ({ page, api, user, loginAs }) => {
+    const sender = await api.register("Ofertante");
+    const mine = await api.createListing(user, { title: "Mi guitarra" });
+    const theirs = await api.createListing(sender, { title: "Teclado eléctrico" });
+    await expectStatus(
+      await api.post(`/listings/${mine.id}/offers`, { message: "¿Cambiamos?", counterListingId: theirs.id }, sender),
+      201
+    );
+    await loginAs(user);
+
+    const profile = new ProfilePage(page);
+    await profile.open("recibidas");
+    const card = profile.offers.first();
+    await expect(card).toContainText("Teclado eléctrico");
+    await expect(card.locator("time")).toHaveText(DATE);
+
+    const thumb = card.getByRole("img", { name: "Foto de Teclado eléctrico" });
+    await expect(thumb).toBeVisible();
+    await expect(thumb).toHaveJSProperty("complete", true);
+    expect(await thumb.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  });
+
+  test("editar una publicación desde el perfil", async ({ page, api, user, loginAs }) => {
+    await api.createListing(user, { title: "Silla vieja" });
+    await loginAs(user);
+
+    const profile = new ProfilePage(page);
+    await profile.open("publicaciones");
+    await page.getByRole("link", { name: "Editar Silla vieja" }).click();
+    await expect(page.getByRole("heading", { name: "Editar publicación" })).toBeVisible();
+    await expect(page.getByLabel("Título")).toHaveValue("Silla vieja");
+
+    await page.getByLabel("Título").fill("Silla restaurada");
+    await page.getByRole("button", { name: "Guardar cambios" }).click();
+
+    await expect(page).toHaveURL(/\/perfil\/publicaciones$/);
+    await expect(profile.myListings.first()).toContainText("Silla restaurada");
+  });
+
+  test("borrar una publicación desde el perfil (con confirmación)", async ({ page, api, user, loginAs }) => {
+    await api.createListing(user, { title: "Radio antigua" });
+    await api.createListing(user, { title: "Cafetera" });
+    await loginAs(user);
+
+    const profile = new ProfilePage(page);
+    await profile.open("publicaciones");
+    await expect(profile.myListings).toHaveCount(2);
+    await profile.deleteListing("Radio antigua");
+
+    await expect(profile.myListings).toHaveCount(1);
+    await expect(page.getByText("Radio antigua")).toHaveCount(0);
+    await expect(profile.listingsCount).toHaveText("1 publicación");
+  });
+});

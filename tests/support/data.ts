@@ -24,7 +24,6 @@ export type ListingInput = {
   durationMinutes?: number;
   pointsValue?: number;
   allowPoints?: boolean;
-  allowHybrid?: boolean;
   imageUrls: string[];
 };
 

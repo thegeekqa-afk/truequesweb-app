@@ -15,6 +15,7 @@ export type City = {
 export type ListingCondition = "NEW" | "LIKE_NEW" | "GOOD" | "FAIR" | "POOR";
 export type ListingStatus = "ACTIVE" | "TRADED" | "INACTIVE";
 export type ListingType = "ITEM" | "SERVICE";
+/** HYBRID ya no se puede crear; solo puede aparecer en propuestas antiguas. */
 export type OfferKind = "DIRECT" | "POINTS" | "HYBRID";
 export type OfferStatus = "PENDING" | "ACCEPTED" | "REJECTED";
 export type EscrowStatus = "NONE" | "HELD" | "RELEASED" | "REFUNDED";
@@ -86,9 +87,17 @@ export type Offer = {
   escrowStatus: EscrowStatus;
   createdAt: string;
   respondedAt: string | null;
-  listing: { id: string; title: string; ownerId?: string };
+  listing: OfferListing & { ownerId?: string };
   sender?: { id: string; name: string };
-  counterListing: { id: string; title: string } | null;
+  counterListing: OfferListing | null;
+};
+
+/** Datos mínimos de una publicación dentro de una propuesta (con su foto principal). */
+export type OfferListing = { id: string; title: string; images?: { url: string }[] };
+
+export type MyListingsResponse = {
+  items: Listing[];
+  counts: { total: number; active: number; inactive: number; traded: number };
 };
 
 export type PointsLedgerEntry = {

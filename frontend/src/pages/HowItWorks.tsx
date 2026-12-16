@@ -30,7 +30,7 @@ const STEPS = [
   {
     icon: Handshake,
     title: "6. Acuerden el intercambio",
-    text: "Propón un trueque directo, con puntos o híbrido, pónganse de acuerdo en los detalles y concreten el intercambio entre ustedes.",
+    text: "Propón un trueque directo o con puntos, pónganse de acuerdo en los detalles y concreten el intercambio entre ustedes.",
   },
 ];
 

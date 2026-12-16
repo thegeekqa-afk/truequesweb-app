@@ -115,7 +115,6 @@ export async function POST(request: Request) {
       pointsValue,
       allowDirectTrade,
       allowPoints,
-      allowHybrid,
     } = body as {
       title?: string;
       description?: string;
@@ -130,7 +129,6 @@ export async function POST(request: Request) {
       pointsValue?: number;
       allowDirectTrade?: boolean;
       allowPoints?: boolean;
-      allowHybrid?: boolean;
     };
 
     const isService = listingType === "SERVICE";
@@ -157,8 +155,8 @@ export async function POST(request: Request) {
     if (isService && (!durationMinutes || durationMinutes <= 0)) {
       return jsonError("Los servicios requieren una duración en minutos");
     }
-    if ((allowPoints || allowHybrid) && (!pointsValue || pointsValue <= 0)) {
-      return jsonError("Si habilitas puntos o híbrido, pointsValue debe ser mayor a 0");
+    if (allowPoints && (!pointsValue || pointsValue <= 0)) {
+      return jsonError("Si habilitas el canje con puntos, pointsValue debe ser mayor a 0");
     }
 
     const category = await prisma.category.findUnique({ where: { id: categoryId } });
@@ -182,7 +180,7 @@ export async function POST(request: Request) {
         pointsValue: pointsValue ?? null,
         allowDirectTrade: allowDirectTrade ?? true,
         allowPoints: allowPoints ?? false,
-        allowHybrid: allowHybrid ?? false,
+        allowHybrid: false, // modo retirado
         images: {
           create: imageUrls.map((url, i) => ({ url, sortOrder: i })),
         },

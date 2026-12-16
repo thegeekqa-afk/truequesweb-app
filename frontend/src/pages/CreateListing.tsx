@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,14 +8,24 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { StarRatingInput } from "@/components/StarRating";
 import { CountryFlag } from "@/components/CountryFlag";
+import { ListingImage } from "@/components/ListingImage";
 import { api, ApiError } from "@/lib/apiClient";
 import { COUNTRIES } from "@/lib/countries";
 import { prepareImage } from "@/lib/prepareImage";
 import { useCities } from "@/lib/useCities";
 import type { Category, Listing, ListingCondition, ListingType } from "@/types";
 
+/**
+ * Formulario de publicación. En /publicar crea una nueva; en /editar/:id
+ * carga la publicación propia y guarda los cambios (la foto es opcional:
+ * si no se elige otra, se mantiene la actual).
+ */
 export function CreateListing() {
   const navigate = useNavigate();
+  const { id: editingId } = useParams<{ id: string }>();
+  const isEditing = !!editingId;
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [currentPhotoUrl, setCurrentPhotoUrl] = useState<string | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [listingType, setListingType] = useState<ListingType>("ITEM");
   const [title, setTitle] = useState("");
@@ -29,7 +39,6 @@ export function CreateListing() {
   const [pointsValue, setPointsValue] = useState<number | "">("");
   const [allowDirectTrade, setAllowDirectTrade] = useState(true);
   const [allowPoints, setAllowPoints] = useState(false);
-  const [allowHybrid, setAllowHybrid] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null);
   const [preparingPhoto, setPreparingPhoto] = useState(false);
   const [fileError, setFileError] = useState<string | null>(null);
@@ -48,6 +57,28 @@ export function CreateListing() {
   useEffect(() => {
     api.get<Category[]>("/categories").then(setCategories);
   }, []);
+
+  useEffect(() => {
+    if (!editingId) return;
+    api
+      .get<Listing>(`/listings/${editingId}`)
+      .then((l) => {
+        setListingType(l.listingType);
+        setTitle(l.title);
+        setDescription(l.description);
+        setWantedExchange(l.wantedExchange);
+        setCountry(l.country);
+        setCityName(l.cityName);
+        setCategoryId(l.category.id);
+        setCondition(l.listingType === "ITEM" ? l.condition : null);
+        setDurationMinutes(l.durationMinutes ?? 60);
+        setPointsValue(l.pointsValue ?? "");
+        setAllowDirectTrade(l.allowDirectTrade);
+        setAllowPoints(l.allowPoints);
+        setCurrentPhotoUrl(l.images[0]?.url ?? null);
+      })
+      .catch(() => setLoadError("No se encontró la publicación"));
+  }, [editingId]);
 
   async function handlePhotoChange(e: ChangeEvent<HTMLInputElement>) {
     const selected = e.target.files?.[0];
@@ -68,7 +99,7 @@ export function CreateListing() {
     }
   }
 
-  const needsPointsValue = allowPoints || allowHybrid;
+  const needsPointsValue = allowPoints;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -92,22 +123,26 @@ export function CreateListing() {
       setError("Escribe la ciudad");
       return;
     }
-    if (!photo) {
+    if (!photo && !currentPhotoUrl) {
       setError("Agrega una foto del artículo o servicio");
       return;
     }
     if (needsPointsValue && (!pointsValue || Number(pointsValue) <= 0)) {
-      setError("Indica un valor en puntos mayor a 0 (lo requieren los modos puntos/híbrido)");
+      setError("Indica un valor en puntos mayor a 0 para aceptar canje con puntos");
       return;
     }
 
     setLoading(true);
     try {
-      const form = new FormData();
-      form.append("file", photo);
-      const { url } = await api.post<{ url: string }>("/uploads", form);
+      let imageUrls: string[] | undefined;
+      if (photo) {
+        const form = new FormData();
+        form.append("file", photo);
+        const { url } = await api.post<{ url: string }>("/uploads", form);
+        imageUrls = [url];
+      }
 
-      const listing = await api.post<Listing>("/listings", {
+      const fields = {
         title,
         description,
         wantedExchange,
@@ -115,21 +150,28 @@ export function CreateListing() {
         cityName: cityName.trim(),
         categoryId,
         condition: listingType === "ITEM" ? condition : undefined,
-        imageUrls: [url],
-        listingType,
+        imageUrls,
         durationMinutes: listingType === "SERVICE" ? durationMinutes : undefined,
-        pointsValue: pointsValue === "" ? undefined : Number(pointsValue),
+        pointsValue: pointsValue === "" ? (isEditing ? null : undefined) : Number(pointsValue),
         allowDirectTrade,
         allowPoints,
-        allowHybrid,
-      });
+      };
 
-      navigate(`/catalogo/${listing.id}`);
+      const listing = isEditing
+        ? await api.put<Listing>(`/listings/${editingId}`, fields)
+        : await api.post<Listing>("/listings", { ...fields, listingType });
+
+      navigate(isEditing ? "/perfil/publicaciones" : `/catalogo/${listing.id}`);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "No se pudo crear la publicación");
+      const fallback = isEditing ? "No se pudieron guardar los cambios" : "No se pudo crear la publicación";
+      setError(err instanceof ApiError ? err.message : fallback);
     } finally {
       setLoading(false);
     }
+  }
+
+  if (loadError) {
+    return <p className="mx-auto max-w-xl px-4 py-16 text-center text-neutral-500">{loadError}</p>;
   }
 
   return (
@@ -139,12 +181,12 @@ export function CreateListing() {
       transition={{ duration: 0.4 }}
       className="mx-auto max-w-xl px-4 py-10"
     >
-      <h1 className="text-2xl font-semibold text-white">Nueva publicación</h1>
+      <h1 className="text-2xl font-semibold text-white">{isEditing ? "Editar publicación" : "Nueva publicación"}</h1>
       <form
         onSubmit={handleSubmit}
         className="mt-6 space-y-4 rounded-2xl border border-white/10 bg-ink-800/60 p-6 backdrop-blur-sm"
       >
-        <div>
+        <div hidden={isEditing}>
           <Label>¿Qué vas a publicar?</Label>
           <div className="flex gap-2">
             <Button
@@ -297,14 +339,6 @@ export function CreateListing() {
               />
               Canje con puntos
             </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                checked={allowHybrid}
-                onChange={(e) => setAllowHybrid(e.target.checked)}
-              />
-              Híbrido (objeto/servicio + dinero, con escrow simulado)
-            </label>
           </div>
           {needsPointsValue && (
             <div className="mt-3">
@@ -321,14 +355,22 @@ export function CreateListing() {
         </div>
 
         <div>
-          <Label htmlFor="photo">Foto (obligatoria, solo una)</Label>
+          <Label htmlFor="photo">
+            {isEditing ? "Foto (elige otra solo si quieres cambiarla)" : "Foto (obligatoria, solo una)"}
+          </Label>
           <div className="flex items-center gap-4">
-            {previewUrl && (
+            {previewUrl ? (
               <img
                 src={previewUrl}
                 alt="Vista previa de la foto"
                 className="h-20 w-20 shrink-0 rounded-xl border border-white/10 object-cover"
               />
+            ) : (
+              currentPhotoUrl && (
+                <div className="h-20 w-20 shrink-0 overflow-hidden rounded-xl border border-white/10">
+                  <ListingImage src={currentPhotoUrl} alt="Foto actual" />
+                </div>
+              )
             )}
             <input
               id="photo"
@@ -348,7 +390,7 @@ export function CreateListing() {
 
         {error && <p className="text-sm text-red-400">{error}</p>}
         <Button type="submit" disabled={loading || preparingPhoto}>
-          {loading ? "Publicando..." : "Publicar"}
+          {loading ? (isEditing ? "Guardando..." : "Publicando...") : isEditing ? "Guardar cambios" : "Publicar"}
         </Button>
       </form>
     </motion.div>

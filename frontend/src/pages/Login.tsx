@@ -46,7 +46,12 @@ export function Login() {
             <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           <div>
-            <Label htmlFor="password">Contraseña</Label>
+            <div className="flex items-baseline justify-between">
+              <Label htmlFor="password">Contraseña</Label>
+              <Link to="/recuperar-contrasena" className="text-xs text-brand-300 hover:underline">
+                ¿Olvidaste tu contraseña?
+              </Link>
+            </div>
             <Input
               id="password"
               type="password"

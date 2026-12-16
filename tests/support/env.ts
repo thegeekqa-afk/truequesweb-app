@@ -1,3 +1,6 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
 /**
  * Configuración del destino de las pruebas.
  *
@@ -5,6 +8,12 @@
  * Sin BASE_URL se levanta el build local (ver webServer en playwright.config.ts).
  */
 export const BASE_URL = (process.env.BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+
+/**
+ * Carpeta donde el servidor local guarda los correos en vez de enviarlos
+ * (MAIL_OUTBOX_DIR del backend). Las pruebas leen ahí el enlace de recuperación.
+ */
+export const MAIL_OUTBOX_DIR = path.resolve(process.env.MAIL_OUTBOX_DIR ?? fileURLToPath(new URL("../reports/mail-outbox", import.meta.url)));
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 

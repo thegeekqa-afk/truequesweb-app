@@ -1,0 +1,53 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createPrismaMock, type PrismaMock } from "../../helpers/prismaMock";
+import { jsonRequest, routeParams } from "../../helpers/requests";
+
+const prismaMock: PrismaMock = createPrismaMock();
+vi.mock("@/lib/prisma", () => ({ prisma: prismaMock }));
+
+const { POST } = await import("@/app/api/listings/[id]/offers/route");
+
+const target = {
+  id: "t1",
+  ownerId: "otro",
+  status: "ACTIVE",
+  allowDirectTrade: true,
+  allowPoints: true,
+  allowHybrid: true, // publicaciones antiguas pueden tenerlo marcado
+  pointsValue: 50,
+};
+const offer = (body: unknown) => POST(jsonRequest("/api/listings/t1/offers", body), routeParams({ id: "t1" }));
+
+describe("POST /api/listings/:id/offers", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prismaMock.listing.findUnique.mockResolvedValue(target);
+    prismaMock.offer.create.mockImplementation(async ({ data }) => ({ id: "o1", ...data }));
+  });
+
+  it("rechaza el trueque híbrido aunque la publicación lo tuviera habilitado", async () => {
+    const res = await offer({ message: "hola", kind: "HYBRID", moneyAmountCents: 1000 });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toMatch(/híbrido ya no está disponible/);
+    expect(prismaMock.offer.create).not.toHaveBeenCalled();
+  });
+
+  it("rechaza un tipo desconocido", async () => {
+    expect((await offer({ message: "hola", kind: "CASH" })).status).toBe(400);
+  });
+
+  it("crea una propuesta directa sin dinero", async () => {
+    const res = await offer({ message: "hola" });
+    expect(res.status).toBe(201);
+    expect(prismaMock.offer.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ kind: "DIRECT", moneyAmountCents: null }),
+    });
+  });
+
+  it("crea una propuesta con puntos usando el valor de la publicación", async () => {
+    await offer({ message: "hola", kind: "POINTS" });
+    expect(prismaMock.offer.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ kind: "POINTS", pointsAmount: 50 }),
+    });
+  });
+});

@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { BASE_URL, IS_LOCAL_TARGET } from "./support/env";
+import { BASE_URL, IS_LOCAL_TARGET, MAIL_OUTBOX_DIR } from "./support/env";
 
 const CI = !!process.env.CI;
 
@@ -46,6 +46,6 @@ export default defineConfig({
         timeout: 120_000,
         stdout: "pipe",
         stderr: "pipe",
-        env: { PORT: "3000", NODE_ENV: "production" },
+        env: { PORT: "3000", NODE_ENV: "production", MAIL_OUTBOX_DIR },
       },
 });

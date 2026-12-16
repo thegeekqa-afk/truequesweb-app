@@ -6,7 +6,8 @@ import type { OfferKind } from "@prisma/client";
 
 type Params = { params: Promise<{ id: string }> };
 
-const VALID_KINDS: OfferKind[] = ["DIRECT", "POINTS", "HYBRID"];
+// El trueque híbrido (objeto + dinero) se retiró: solo directo o con puntos.
+const VALID_KINDS: OfferKind[] = ["DIRECT", "POINTS"];
 
 export async function POST(request: Request, { params }: Params) {
   try {
@@ -23,22 +24,20 @@ export async function POST(request: Request, { params }: Params) {
     }
 
     const body = await request.json();
-    const { message, kind, counterListingId, pointsAmount, moneyAmountCents } = body as {
+    const { message, kind, counterListingId, pointsAmount } = body as {
       message?: string;
       kind?: OfferKind;
       counterListingId?: string;
       pointsAmount?: number;
-      moneyAmountCents?: number;
     };
 
     if (!message) return jsonError("Falta el campo message");
-    const offerKind = kind && VALID_KINDS.includes(kind) ? kind : "DIRECT";
+    if (kind === "HYBRID") return jsonError("El trueque híbrido ya no está disponible");
+    if (kind !== undefined && !VALID_KINDS.includes(kind)) return jsonError("Tipo de propuesta inválido");
+    const offerKind: OfferKind = kind ?? "DIRECT";
 
     if (offerKind === "POINTS" && !listing.allowPoints) {
       return jsonError("Esta publicación no acepta canje con puntos");
-    }
-    if (offerKind === "HYBRID" && !listing.allowHybrid) {
-      return jsonError("Esta publicación no acepta trueque híbrido");
     }
     if (offerKind === "DIRECT" && !listing.allowDirectTrade) {
       return jsonError("Esta publicación no acepta trueque directo");
@@ -65,10 +64,6 @@ export async function POST(request: Request, { params }: Params) {
       resolvedCounterListingId = counter.id;
     }
 
-    if (offerKind === "HYBRID" && !resolvedCounterListingId) {
-      return jsonError("El trueque híbrido requiere que ofrezcas una publicación tuya");
-    }
-
     const offer = await prisma.offer.create({
       data: {
         listingId: id,
@@ -77,7 +72,7 @@ export async function POST(request: Request, { params }: Params) {
         kind: offerKind,
         counterListingId: resolvedCounterListingId,
         pointsAmount: resolvedPointsAmount,
-        moneyAmountCents: offerKind === "HYBRID" ? moneyAmountCents ?? 0 : null,
+        moneyAmountCents: null,
       },
     });
 

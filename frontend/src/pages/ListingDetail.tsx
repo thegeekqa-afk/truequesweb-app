@@ -6,7 +6,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
 import { PointsBadge } from "@/components/PointsBadge";
 import { CountryFlag } from "@/components/CountryFlag";
 import { ListingImage } from "@/components/ListingImage";
@@ -16,7 +15,7 @@ import { PublishedAt } from "@/components/PublishedAt";
 import { api, ApiError } from "@/lib/apiClient";
 import { useAuth } from "@/lib/authContext";
 import { cn, listingPlace } from "@/lib/utils";
-import type { LikeResponse, Listing, OfferKind } from "@/types";
+import type { LikeResponse, Listing, MyListingsResponse, OfferKind } from "@/types";
 
 export function ListingDetail() {
   const { id } = useParams<{ id: string }>();
@@ -28,7 +27,6 @@ export function ListingDetail() {
   const [message, setMessage] = useState("");
   const [myListings, setMyListings] = useState<Listing[]>([]);
   const [counterListingId, setCounterListingId] = useState("");
-  const [moneyAmount, setMoneyAmount] = useState(0);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,9 +43,9 @@ export function ListingDetail() {
   }, [id]);
 
   useEffect(() => {
-    if (!user || (mode !== "DIRECT" && mode !== "HYBRID")) return;
-    api.get<{ items: Listing[] }>("/listings?page=1").then((res) => {
-      setMyListings(res.items.filter((l) => l.owner.id === user.id && l.status === "ACTIVE"));
+    if (!user || mode !== "DIRECT") return;
+    api.get<MyListingsResponse>("/me/listings").then((res) => {
+      setMyListings(res.items.filter((l) => l.status === "ACTIVE"));
     });
   }, [user, mode]);
 
@@ -58,8 +56,8 @@ export function ListingDetail() {
 
   const isOwner = user?.id === listing.owner.id;
   const cover = listing.images[0]?.url;
-  const availableModes = (["DIRECT", "POINTS", "HYBRID"] as const).filter((m) =>
-    m === "DIRECT" ? listing.allowDirectTrade : m === "POINTS" ? listing.allowPoints : listing.allowHybrid
+  const availableModes = (["DIRECT", "POINTS"] as const).filter((m) =>
+    m === "DIRECT" ? listing.allowDirectTrade : listing.allowPoints
   );
 
   async function handleLike() {
@@ -81,10 +79,8 @@ export function ListingDetail() {
       await api.post(`/listings/${id}/offers`, {
         message: message || "Propuesta de trueque",
         kind: mode,
-        counterListingId:
-          mode === "DIRECT" || mode === "HYBRID" ? counterListingId || undefined : undefined,
+        counterListingId: mode === "DIRECT" ? counterListingId || undefined : undefined,
         pointsAmount: mode === "POINTS" ? listing.pointsValue : undefined,
-        moneyAmountCents: mode === "HYBRID" ? Math.round(moneyAmount * 100) : undefined,
       });
       setSent(true);
       setMessage("");
@@ -208,7 +204,7 @@ export function ListingDetail() {
                       variant={mode === m ? "default" : "outline"}
                       onClick={() => setMode(m)}
                     >
-                      {m === "DIRECT" ? "Directo" : m === "POINTS" ? "Puntos" : "Híbrido"}
+                      {m === "DIRECT" ? "Directo" : "Puntos"}
                     </Button>
                   ))}
                 </div>
@@ -225,14 +221,16 @@ export function ListingDetail() {
                 </div>
               )}
 
-              {(mode === "DIRECT" || mode === "HYBRID") && (
+              {mode === "DIRECT" && (
                 <div>
-                  <label className="mb-1 block text-sm font-medium text-neutral-300">
-                    {mode === "HYBRID"
-                      ? "Elige una publicación tuya para ofrecer (obligatorio)"
-                      : "Ofrece una publicación tuya (opcional)"}
+                  <label htmlFor="counterListing" className="mb-1 block text-sm font-medium text-neutral-300">
+                    Ofrece una publicación tuya (opcional)
                   </label>
-                  <Select value={counterListingId} onChange={(e) => setCounterListingId(e.target.value)}>
+                  <Select
+                    id="counterListing"
+                    value={counterListingId}
+                    onChange={(e) => setCounterListingId(e.target.value)}
+                  >
                     <option value="">— Ninguna —</option>
                     {myListings.map((l) => (
                       <option key={l.id} value={l.id}>
@@ -240,21 +238,6 @@ export function ListingDetail() {
                       </option>
                     ))}
                   </Select>
-                </div>
-              )}
-
-              {mode === "HYBRID" && (
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-neutral-300">
-                    Monto adicional (simulado, en USD)
-                  </label>
-                  <Input
-                    type="number"
-                    min={0}
-                    step={1}
-                    value={moneyAmount}
-                    onChange={(e) => setMoneyAmount(Number(e.target.value))}
-                  />
                 </div>
               )}
 

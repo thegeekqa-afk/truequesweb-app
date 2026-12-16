@@ -14,6 +14,8 @@ import { Discover } from "@/pages/Discover";
 import { Matches } from "@/pages/Matches";
 import { MatchChat } from "@/pages/MatchChat";
 import { Wishlist } from "@/pages/Wishlist";
+import { ForgotPassword } from "@/pages/ForgotPassword";
+import { ResetPassword } from "@/pages/ResetPassword";
 
 export default function App() {
   return (
@@ -27,6 +29,16 @@ export default function App() {
           <Route path="/como-funciona" element={<HowItWorks />} />
           <Route path="/login" element={<Login />} />
           <Route path="/registro" element={<Register />} />
+          <Route path="/recuperar-contrasena" element={<ForgotPassword />} />
+          <Route path="/restablecer-contrasena" element={<ResetPassword />} />
+          <Route
+            path="/editar/:id"
+            element={
+              <ProtectedRoute>
+                <CreateListing />
+              </ProtectedRoute>
+            }
+          />
           <Route
             path="/publicar"
             element={
@@ -36,7 +48,7 @@ export default function App() {
             }
           />
           <Route
-            path="/perfil"
+            path="/perfil/:section?"
             element={
               <ProtectedRoute>
                 <Profile />

@@ -87,6 +87,7 @@ model User {
   wishlistItems WishlistItem[]
   notifications Notification[]
   chatMessages  ChatMessage[]
+  passwordResetTokens PasswordResetToken[]
 
   @@index([cityId])
 }
@@ -247,6 +248,20 @@ model Notification {
   link      String?
   read      Boolean          @default(false)
   createdAt DateTime         @default(now())
+
+  @@index([userId])
+}
+
+// Enlaces de un solo uso para restablecer la contraseña. Se guarda solo el
+// hash SHA-256 del token: el token en claro viaja únicamente en el correo.
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
 
   @@index([userId])
 }
