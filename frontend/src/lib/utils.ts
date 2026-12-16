@@ -7,7 +7,7 @@ export function cn(...inputs: ClassValue[]) {
 
 export const CONDITION_LABELS: Record<string, string> = {
   NEW: "Nuevo",
-  LIKE_NEW: "Buen estado",
-  GOOD: "Como nuevo",
+  LIKE_NEW: "Como nuevo",
+  GOOD: "Buen estado",
   FAIR: "Estado aceptable",
 };

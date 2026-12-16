@@ -66,9 +66,12 @@ export function Login() {
             Regístrate
           </Link>
         </p>
-        <p className="mt-6 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-xs text-neutral-400">
-          Demo: demo@truequesweb.com / demo12345
-        </p>
+        {/* Solo en desarrollo local: en producción no se publican credenciales. */}
+        {import.meta.env.DEV && (
+          <p className="mt-6 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-xs text-neutral-400">
+            Demo: demo@truequesweb.com / demo12345
+          </p>
+        )}
       </motion.div>
     </div>
   );
