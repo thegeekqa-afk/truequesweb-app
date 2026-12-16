@@ -74,18 +74,22 @@ copiarlo a `backend/public` + `next build`); si no la ve (como en tu máquina en
 desarrollo), no hace nada. Por eso esa variable es obligatoria en las variables
 de entorno del paso 6 — sin ella, el build nunca corre.
 
-### Por qué el build NO necesita `DATABASE_URL`/`JWT_SECRET` (y por qué igual hay que configurarlas)
+### Migraciones, seed y variables de entorno en el build
 
-En varios hostings las variables de entorno configuradas en el panel solo están
-disponibles cuando la app **ya está corriendo**, no durante `npm install`/build.
-Por eso el build de producción (`prisma generate` + `next build`) ya no depende de
-tenerlas: usa un valor temporal solo para generar el cliente de Prisma, y nunca
-corre `migrate deploy` ni el seed en esta etapa. Esos dos pasos se movieron a
-`backend/server.js`, que los corre **al arrancar la app** — ahí sí deben estar las
-variables reales, y si `DATABASE_URL` falta o está mal, la app falla al arrancar
-con un mensaje claro en los logs (en vez de quedar corriendo rota). Por eso las 3
-variables del paso 6 siguen siendo obligatorias, solo que ahora se usan en el
-momento correcto.
+En Hostinger las variables de entorno de la Web App **sí** llegan al build. El build
+de producción hace: `prisma generate` → `backend/scripts/migrate-and-seed.js`
+(`prisma migrate deploy` + seed de ciudades/categorías) → `next build`. Si la
+migración o el seed fallan, el build falla y no se publica nada.
+
+Si el build no ve una `DATABASE_URL` `mysql://` real (p. ej. otro hosting que solo
+expone variables en runtime), `prisma generate` usa un valor temporal y
+`migrate-and-seed.js` se salta con un aviso; en ese caso corre
+`npm run db:migrate:deploy -w backend` y `npm run db:seed:prod -w backend` a mano.
+
+Las migraciones **no** corren al arrancar la app: el runtime de hosting compartido
+tiene un tope de procesos/hilos y lanzar el CLI de Prisma/tsx en cada arranque lo
+agotaba ("OS can't spawn worker thread"). `backend/server.js` solo valida
+`DATABASE_URL`, limita el pool de conexiones (`connection_limit=5`) y levanta Next.
 
 ## Paso 3 — Auto-deploy
 
@@ -104,7 +108,7 @@ hPanel → **Seguridad → SSL**: activa el certificado gratuito para `truequesw
   mostrando la app, no un 404 — confirma que el catch-all está sirviendo bien el SPA.
 - Registro/login funcionan.
 - Crear una publicación con foto: debe cargar desde `https://truequesweb.geekqa.net/uploads/...`.
-- `backend/server.js` corre `db:seed:prod` en cada arranque de la app — solo siembra
+- Cada build corre `db:seed:prod` (vía `migrate-and-seed.js`) — solo siembra
   ciudades/categorías (idempotente), nunca crea cuentas. Si quieres datos de ejemplo
   (usuario y publicaciones demo) en este entorno, corre `npm run db:seed` una sola
   vez a mano apuntando a la base de producción y cambia esa contraseña después — es
@@ -112,14 +116,13 @@ hPanel → **Seguridad → SSL**: activa el certificado gratuito para `truequesw
 
 ## Troubleshooting
 
-- **Build falla con un error de `DATABASE_URL`/`JWT_SECRET`**: el build ya no debería
-  necesitarlas (ver arriba) — si aun así aparece, confirma que estás en el commit
-  más reciente (este fix se agregó después de los primeros intentos de deploy).
+- **Build falla en "migrate-and-seed"**: el log muestra el error de Prisma. Revisa
+  `DATABASE_URL` (sin comillas, protocolo `mysql://`, host `127.0.0.1`, contraseña
+  con caracteres especiales codificados) y que el usuario de MySQL tenga privilegios
+  completos sobre esa base. Las migraciones deben usar los nombres de tabla con su
+  mayúscula exacta (`Listing`, no `listing`): MySQL en Linux los distingue.
 - **La app no arranca y el log dice "DATABASE_URL no está definida o no es una URL
-  mysql:// válida" / "Falló la migración/seed al arrancar"**: esta vez sí es la
-  variable real en las variables de entorno de la Web App — revisa que `DATABASE_URL`
-  esté bien copiada (sin comillas, protocolo `mysql://`, sin espacios) y que el
-  usuario de MySQL tenga privilegios completos sobre esa base específica.
+  mysql:// válida"**: revisa la variable en las variables de entorno de la Web App.
 - **El log no muestra nada de "RUN_BUILD_ON_INSTALL=true -> corriendo build..."**:
   la variable de entorno no quedó guardada antes del deploy, o el panel corrió
   `npm install` con alguna bandera que salta `postinstall` — revisa que la variable
