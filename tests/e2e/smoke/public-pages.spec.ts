@@ -12,20 +12,37 @@ test.describe("Páginas públicas", { tag: ["@smoke", "@readonly"] }, () => {
     await home.expectFooter();
   });
 
-  test("home: contador de publicaciones y las 15 más recientes con fecha", async ({ page }) => {
+  test("home: contador de publicaciones y las 20 más recientes con fecha", async ({ page }) => {
     const home = new HomePage(page);
     // Se usa la misma respuesta que recibe la página: otras pruebas pueden
     // estar creando publicaciones en paralelo.
-    const response = page.waitForResponse((r) => r.url().includes("/api/listings?page=1&pageSize=15"));
+    const response = page.waitForResponse((r) => r.url().includes("/api/listings?page=1&pageSize=20"));
     await home.goto();
     const { total } = await (await response).json();
 
     await expect(home.counter).toBeVisible();
     await expect(home.counter).toContainText(new Intl.NumberFormat("es-ES").format(total));
-    await expect(home.featuredCards).toHaveCount(Math.min(15, total));
+    await expect(home.featuredCards).toHaveCount(Math.min(20, total));
     if (total > 0) {
       await expect(home.featuredCards.first().locator("time")).toHaveText(/\d{1,2} \w{3} \d{4}, \d{2}:\d{2}/);
     }
+  });
+
+  test("home: con más de 20 publicaciones aparece el paginador", async ({ page }) => {
+    const home = new HomePage(page);
+    const response = page.waitForResponse((r) => r.url().includes("/api/listings?page=1&pageSize=20"));
+    await home.goto();
+    const { total } = await (await response).json();
+    test.skip(total <= 20, "Hacen falta más de 20 publicaciones para paginar");
+
+    const pager = page.getByRole("navigation", { name: "Paginación de publicaciones" });
+    await expect(pager).toContainText(`Página 1 de ${Math.ceil(total / 20)}`);
+    await expect(pager.getByRole("button", { name: "Página 1", exact: true })).toHaveAttribute("aria-current", "page");
+    const second = page.waitForResponse((r) => r.url().includes("/api/listings?page=2&pageSize=20"));
+    await pager.getByRole("button", { name: "Página 2", exact: true }).click();
+    await second;
+    await expect(pager.getByRole("button", { name: "Página 2", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(home.featuredCards.first()).toBeVisible();
   });
 
   test("home: las destacadas se ven sin hacer scroll", async ({ page }) => {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Heart, Clock, Coins } from "lucide-react";
+import { Heart, Clock, Coins, Check } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,7 +15,7 @@ import { PublishedAt } from "@/components/PublishedAt";
 import { api, ApiError } from "@/lib/apiClient";
 import { useAuth } from "@/lib/authContext";
 import { cn, listingPlace } from "@/lib/utils";
-import type { LikeResponse, Listing, MyListingsResponse, OfferKind } from "@/types";
+import type { LikedListing, LikeResponse, Listing, MyListingsResponse, OfferKind } from "@/types";
 
 export function ListingDetail() {
   const { id } = useParams<{ id: string }>();
@@ -41,6 +41,20 @@ export function ListingDetail() {
       .then(setListing)
       .catch(() => setNotFound(true));
   }, [id]);
+
+  // Si la publicación solo acepta puntos, la propuesta arranca en ese modo.
+  useEffect(() => {
+    if (listing && !listing.allowDirectTrade && listing.allowPoints) setMode("POINTS");
+  }, [listing]);
+
+  // El corazón aparece marcado si ya le diste "me gusta".
+  useEffect(() => {
+    if (!user || !id) return;
+    api
+      .get<LikedListing[]>("/likes")
+      .then((list) => setLiked(list.some((l) => l.id === id)))
+      .catch(() => {});
+  }, [user, id]);
 
   useEffect(() => {
     if (!user || mode !== "DIRECT") return;
@@ -113,7 +127,9 @@ export function ListingDetail() {
               "absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full backdrop-blur-sm transition-colors",
               liked ? "bg-pink-500 text-white" : "bg-black/40 text-white hover:bg-black/60"
             )}
-            aria-label="Me gusta"
+            aria-label={liked ? "Te gusta" : "Me gusta"}
+            aria-pressed={liked}
+            title={liked ? "Guardado en Mis deseos › Artículos que me gustaron" : "Me gusta"}
           >
             <Heart className={cn("h-5 w-5", liked && "fill-current")} />
           </button>
@@ -165,7 +181,11 @@ export function ListingDetail() {
       <div className="mt-6 grid gap-6 sm:grid-cols-2">
         <div>
           <h2 className="font-medium text-neutral-100">Descripción</h2>
-          <p className="mt-1 whitespace-pre-line text-neutral-400">{listing.description}</p>
+          {listing.description.trim() ? (
+            <p className="mt-1 whitespace-pre-line text-neutral-400">{listing.description}</p>
+          ) : (
+            <p className="mt-1 italic text-neutral-500">Sin descripción.</p>
+          )}
         </div>
         <div>
           <h2 className="font-medium text-neutral-100">Qué busco a cambio</h2>
@@ -191,22 +211,54 @@ export function ListingDetail() {
               para proponer un trueque por esta publicación.
             </p>
           ) : sent ? (
-            <p className="mt-2 text-sm text-lime-300">¡Tu propuesta fue enviada!</p>
+            <p className="mt-2 text-sm text-lime-300">
+              ¡Tu propuesta fue enviada!
+              {mode === "POINTS" && ` Si la aceptan, se descontarán ${listing.pointsValue} pts de tu saldo.`}
+            </p>
           ) : (
             <div className="mt-3 space-y-4">
-              {availableModes.length > 1 && (
-                <div className="flex gap-2">
-                  {availableModes.map((m) => (
-                    <Button
-                      key={m}
-                      type="button"
-                      size="sm"
-                      variant={mode === m ? "default" : "outline"}
-                      onClick={() => setMode(m)}
-                    >
-                      {m === "DIRECT" ? "Directo" : "Puntos"}
-                    </Button>
-                  ))}
+              {availableModes.length > 0 && (
+                <div role="radiogroup" aria-label="Cómo quieres pagar" className="grid gap-2 sm:grid-cols-2">
+                  {availableModes.map((m) => {
+                    const selected = mode === m;
+                    const isPoints = m === "POINTS";
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={() => setMode(m)}
+                        className={cn(
+                          "flex items-start gap-3 rounded-xl border p-3 text-left text-sm transition-colors",
+                          selected
+                            ? isPoints
+                              ? "border-lime-400/50 bg-lime-400/10"
+                              : "border-brand-400/50 bg-brand-400/10"
+                            : "border-white/10 hover:bg-white/5"
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border",
+                            selected ? "border-transparent bg-white text-ink-950" : "border-white/30"
+                          )}
+                        >
+                          {selected && <Check className="h-3.5 w-3.5" />}
+                        </span>
+                        <span>
+                          <span className="block font-medium text-neutral-100">
+                            {isPoints ? `Usar mis puntos (${listing.pointsValue} pts)` : "Trueque directo"}
+                          </span>
+                          <span className="block text-xs text-neutral-400">
+                            {isPoints
+                              ? `Tienes ${user.pointsBalance} pts disponibles`
+                              : "Ofrece una publicación tuya o un mensaje"}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               )}
 
@@ -221,9 +273,11 @@ export function ListingDetail() {
                 </div>
               )}
               {mode === "POINTS" && (
-                <p className="-mt-2 text-xs text-neutral-500">
+                <p className="-mt-2 text-xs text-neutral-500" data-testid="points-hint">
                   {user.pointsBalance >= (listing.pointsValue ?? 0)
-                    ? "Los puntos se descuentan de tu perfil y pasan al del dueño solo cuando acepte la propuesta."
+                    ? `Si el dueño acepta, se descontarán ${listing.pointsValue} pts de tu saldo (te quedarían ${
+                        user.pointsBalance - (listing.pointsValue ?? 0)
+                      } pts) y pasarán a su perfil.`
                     : `Te faltan ${(listing.pointsValue ?? 0) - user.pointsBalance} puntos para este canje.`}
                 </p>
               )}

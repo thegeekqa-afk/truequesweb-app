@@ -96,7 +96,21 @@ export type Offer = {
 };
 
 /** Datos mínimos de una publicación dentro de una propuesta (con su foto principal). */
-export type OfferListing = { id: string; title: string; images?: { url: string }[] };
+export type OfferListing = {
+  id: string;
+  title: string;
+  images?: { url: string }[];
+  /** Dueño de la publicación (viene en las propuestas enviadas). */
+  owner?: { id: string; name: string };
+};
+
+/** Publicación marcada con "me gusta" (GET /likes). */
+export type LikedListing = Listing & { likedAt: string };
+
+export type WishlistSuggestions = {
+  city: { id: string; name: string; country: string } | null;
+  items: Listing[];
+};
 
 export type MyListingsResponse = {
   items: Listing[];

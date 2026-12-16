@@ -29,8 +29,10 @@ const received = {
 };
 
 let fetchMock: ReturnType<typeof vi.fn>;
+let offersBody: { received: unknown[]; sent: unknown[] };
 
 beforeEach(() => {
+  offersBody = { received: [received], sent: [] };
   fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === "/api/me/listings") {
       return json({
@@ -38,9 +40,10 @@ beforeEach(() => {
         counts: { total: 3, active: 2, inactive: 0, traded: 1 },
       });
     }
-    if (url === "/api/offers") return json({ received: [received], sent: [] });
+    if (url === "/api/offers") return json(offersBody);
     if (url === "/api/points/ledger") return json([]);
     if (url === "/api/impact") return json({ totalCo2Kg: 0, itemsTraded: 0 });
+    if (url === "/api/cities") return json([]);
     if (url === "/api/offers/o1/accept" && init?.method === "POST") {
       return json({ id: "o1", status: "ACCEPTED", matchId: "m1", bonusPoints: 10 });
     }
@@ -116,5 +119,36 @@ describe("Perfil", () => {
   it("una sección desconocida vuelve al resumen", async () => {
     renderAt("/perfil/no-existe");
     expect(await screen.findByRole("heading", { name: "Hola, Lucía" })).toBeInTheDocument();
+  });
+
+  it("Mis datos: muestra nombre y correo y confirma al guardar país y ciudad", async () => {
+    renderAt("/perfil/datos");
+    expect(screen.getByRole("heading", { name: "Mis datos" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Nombre")).toHaveValue("Lucía");
+    expect(screen.getByLabelText("Correo")).toHaveValue("lucia@example.test");
+    fireEvent.click(screen.getByRole("button", { name: "Guardar cambios" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Tus datos se guardaron correctamente.");
+  });
+
+  it("pagina las propuestas recibidas de 20 en 20", async () => {
+    offersBody = {
+      received: Array.from({ length: 25 }, (_, i) => ({ ...received, id: `o${i}`, message: `Propuesta ${i}` })),
+      sent: [],
+    };
+    renderAt("/perfil/recibidas");
+    expect(await screen.findAllByTestId("offer-card")).toHaveLength(20);
+    fireEvent.click(screen.getByRole("button", { name: "Página 2" }));
+    expect(screen.getAllByTestId("offer-card")).toHaveLength(5);
+    expect(screen.getByText("“Propuesta 24”")).toBeInTheDocument();
+  });
+
+  it("en propuestas enviadas muestra el dueño del artículo", async () => {
+    offersBody = {
+      received: [],
+      sent: [{ ...received, id: "s1", sender: undefined, listing: { ...received.listing, owner: { id: "u9", name: "Marta" } } }],
+    };
+    renderAt("/perfil/enviadas");
+    expect(await screen.findByTestId("offer-owner")).toHaveTextContent("Marta");
+    expect(screen.getByTestId("offer-card")).toHaveTextContent("Pediste Nintendo Switch a Marta");
   });
 });

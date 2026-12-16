@@ -14,7 +14,9 @@ export async function GET(request: Request) {
       prisma.offer.findMany({
         where: { senderId: payload.userId },
         include: {
-          listing: { select: { id: true, title: true, ownerId: true, images: cover } },
+          listing: {
+            select: { id: true, title: true, ownerId: true, images: cover, owner: { select: { id: true, name: true } } },
+          },
           counterListing: { select: { id: true, title: true, images: cover } },
           match: { select: { id: true } },
         },

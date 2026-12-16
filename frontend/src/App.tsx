@@ -80,7 +80,7 @@ export default function App() {
             }
           />
           <Route
-            path="/deseos"
+            path="/deseos/:section?"
             element={
               <ProtectedRoute>
                 <Wishlist />

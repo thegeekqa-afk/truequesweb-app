@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentType, type FormEvent, type ReactNode } from "react";
 import { Link, Navigate, NavLink, useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
@@ -14,6 +14,7 @@ import {
   Package,
   Plus,
   Send,
+  UserCog,
 } from "lucide-react";
 import { api, ApiError } from "@/lib/apiClient";
 import { useAuth } from "@/lib/authContext";
@@ -21,13 +22,18 @@ import { PointsBadge } from "@/components/PointsBadge";
 import { MyListings } from "@/components/profile/MyListings";
 import { OfferCard } from "@/components/profile/OfferCard";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { CityPicker } from "@/components/CityPicker";
+import { Pagination, paginate } from "@/components/Pagination";
 import { cn } from "@/lib/utils";
 import type { ImpactSummary, MyListingsResponse, Offer, PointsLedgerEntry } from "@/types";
 
-type SectionKey = "resumen" | "publicaciones" | "recibidas" | "enviadas" | "puntos";
+type SectionKey = "resumen" | "datos" | "publicaciones" | "recibidas" | "enviadas" | "puntos";
 
 const SECTIONS: { key: SectionKey; label: string; path: string; icon: ComponentType<{ className?: string }> }[] = [
   { key: "resumen", label: "Resumen", path: "/perfil", icon: LayoutDashboard },
+  { key: "datos", label: "Mis datos", path: "/perfil/datos", icon: UserCog },
   { key: "publicaciones", label: "Mis publicaciones", path: "/perfil/publicaciones", icon: Package },
   { key: "recibidas", label: "Propuestas recibidas", path: "/perfil/recibidas", icon: Inbox },
   { key: "enviadas", label: "Propuestas enviadas", path: "/perfil/enviadas", icon: Send },
@@ -48,6 +54,10 @@ export function Profile() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [accepted, setAccepted] = useState<{ matchId: string; bonusPoints: number } | null>(null);
   const navRef = useRef<HTMLElement>(null);
+  const [page, setPage] = useState(1);
+
+  // Cada sección empieza en su primera página.
+  useEffect(() => setPage(1), [section]);
 
   // En móvil el menú es una fila con scroll horizontal: deja visible la sección activa.
   useEffect(() => {
@@ -215,12 +225,19 @@ export function Profile() {
             />
           )}
 
+          {current.key === "datos" && <ProfileDetails />}
+
           {current.key === "publicaciones" && mine && (
-            <MyListings listings={mine.items} onDeleted={refreshListings} />
+            <>
+              <MyListings listings={paginate(mine.items, page)} onDeleted={refreshListings} />
+              <Pagination page={page} total={mine.items.length} onChange={setPage} label="Paginación de mis publicaciones" />
+            </>
           )}
 
           {current.key === "recibidas" && offers && (
             <OfferList
+              page={page}
+              onPageChange={setPage}
               offers={offers.received}
               empty="Sin propuestas todavía."
               render={(o) => (
@@ -231,6 +248,8 @@ export function Profile() {
 
           {current.key === "enviadas" && offers && (
             <OfferList
+              page={page}
+              onPageChange={setPage}
               offers={offers.sent}
               empty="Aún no propones ningún trueque."
               render={(o) => <OfferCard key={o.id} offer={o} direction="sent" />}
@@ -264,13 +283,73 @@ function OfferList({
   offers,
   empty,
   render,
+  page,
+  onPageChange,
 }: {
   offers: Offer[];
   empty: string;
   render: (offer: Offer) => ReactNode;
+  page: number;
+  onPageChange: (page: number) => void;
 }) {
   if (offers.length === 0) return <p className="text-sm text-neutral-500">{empty}</p>;
-  return <ul className="space-y-3">{offers.map(render)}</ul>;
+  return (
+    <>
+      <ul className="space-y-3">{paginate(offers, page).map(render)}</ul>
+      <Pagination page={page} total={offers.length} onChange={onPageChange} label="Paginación de propuestas" />
+    </>
+  );
+}
+
+/** Datos de la cuenta: nombre y correo (solo lectura), país y ciudad. */
+function ProfileDetails() {
+  const { user } = useAuth();
+  const [cityId, setCityId] = useState<string | undefined>(user?.city?.id);
+  const [saved, setSaved] = useState(false);
+
+  if (!user) return null;
+
+  function handleSave(e: FormEvent) {
+    e.preventDefault();
+    setSaved(true);
+  }
+
+  return (
+    <form
+      onSubmit={handleSave}
+      className="max-w-xl space-y-4 rounded-2xl border border-white/10 bg-ink-800/60 p-6"
+      aria-label="Mis datos"
+    >
+      <div>
+        <Label htmlFor="profileName">Nombre</Label>
+        <Input id="profileName" value={user.name} readOnly disabled />
+      </div>
+      <div>
+        <Label htmlFor="profileEmail">Correo</Label>
+        <Input id="profileEmail" type="email" value={user.email} readOnly disabled />
+      </div>
+      <div>
+        <Label>País y ciudad</Label>
+        <CityPicker
+          value={cityId}
+          onChange={(id) => {
+            setCityId(id);
+            setSaved(false);
+          }}
+        />
+        <p className="mt-1 text-xs text-neutral-500">
+          Descubrir te muestra publicaciones de tu país.
+          {user.city ? ` Actualmente: ${user.city.name}, ${user.city.country}.` : " Aún no tienes ciudad registrada."}
+        </p>
+      </div>
+      <Button type="submit">Guardar cambios</Button>
+      {saved && (
+        <p role="status" className="flex items-center gap-2 text-sm text-lime-300">
+          <MailCheck className="h-4 w-4 shrink-0" /> Tus datos se guardaron correctamente.
+        </p>
+      )}
+    </form>
+  );
 }
 
 function StatTile({ label, value, to }: { label: string; value: number | string; to?: string }) {

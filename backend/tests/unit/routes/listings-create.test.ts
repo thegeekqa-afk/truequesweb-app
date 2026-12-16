@@ -39,7 +39,6 @@ describe("POST /api/listings (validaciones)", () => {
 
   it.each([
     ["title", { title: "  " }],
-    ["description", { description: "" }],
     ["wantedExchange", { wantedExchange: undefined }],
     ["categoryId", { categoryId: undefined }],
     ["condition (objeto)", { condition: undefined }],
@@ -55,6 +54,14 @@ describe("POST /api/listings (validaciones)", () => {
     const res = await create({ ...valid, ...override });
     expect(res.status).toBe(400);
     expect(prismaMock.listing.create).not.toHaveBeenCalled();
+  });
+
+  it("la descripción es opcional: sin ella guarda texto vacío", async () => {
+    const { description: _omit, ...withoutDescription } = valid;
+    void _omit;
+    const res = await create(withoutDescription);
+    expect(res.status).toBe(201);
+    expect(prismaMock.listing.create.mock.calls[0][0].data.description).toBe("");
   });
 
   it("devuelve 404 si la categoría no existe", async () => {

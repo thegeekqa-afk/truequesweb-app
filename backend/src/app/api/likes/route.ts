@@ -4,6 +4,28 @@ import { requireAuth } from "@/lib/guard";
 import { handleRouteError, jsonError } from "@/lib/http";
 import { checkAndCreateMatch, matchView } from "@/lib/matching";
 
+const likedListingInclude = {
+  images: { orderBy: { sortOrder: "asc" as const } },
+  category: true,
+  city: true,
+  owner: { select: { id: true, name: true } },
+};
+
+/** Publicaciones a las que el usuario le dio "me gusta", la más reciente primero. */
+export async function GET(request: Request) {
+  try {
+    const payload = requireAuth(request);
+    const likes = await prisma.like.findMany({
+      where: { likerId: payload.userId },
+      include: { listing: { include: likedListingInclude } },
+      orderBy: { createdAt: "desc" },
+    });
+    return NextResponse.json(likes.map((l) => ({ ...l.listing, likedAt: l.createdAt })));
+  } catch (err) {
+    return handleRouteError(err);
+  }
+}
+
 export async function POST(request: Request) {
   try {
     const payload = requireAuth(request);

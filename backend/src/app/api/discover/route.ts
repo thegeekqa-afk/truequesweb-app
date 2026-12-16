@@ -19,6 +19,13 @@ export async function GET(request: Request) {
     const cityId = searchParams.get("cityId");
     const radiusKm = searchParams.get("radiusKm") ? Number(searchParams.get("radiusKm")) : null;
 
+    // Solo publicaciones del país con el que se registró el usuario (el de su ciudad).
+    const me = await prisma.user.findUnique({
+      where: { id: payload.userId },
+      select: { city: { select: { country: true } } },
+    });
+    const country = me?.city?.country ?? null;
+
     const alreadyLiked = await prisma.like.findMany({
       where: { likerId: payload.userId },
       select: { listingId: true },
@@ -29,6 +36,7 @@ export async function GET(request: Request) {
       ownerId: { not: payload.userId },
       id: { notIn: alreadyLiked.map((l) => l.listingId) },
       ...(categorySlug ? { category: { slug: categorySlug } } : {}),
+      ...(country ? { OR: [{ country }, { city: { country } }] } : {}),
     };
 
     const candidates = await prisma.listing.findMany({

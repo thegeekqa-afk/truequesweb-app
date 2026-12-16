@@ -133,10 +133,10 @@ export async function POST(request: Request) {
 
     const isService = listingType === "SERVICE";
 
-    // Mínimo obligatorio: título, descripción, qué busca a cambio, categoría,
-    // estado (en objetos), país, ciudad y exactamente una foto.
-    if (!title?.trim() || !description?.trim() || !wantedExchange?.trim() || !categoryId) {
-      return jsonError("Faltan campos: título, descripción, qué buscas a cambio y categoría");
+    // Mínimo obligatorio: título, qué busca a cambio, categoría, estado (en
+    // objetos), país, ciudad y exactamente una foto. La descripción es opcional.
+    if (!title?.trim() || !wantedExchange?.trim() || !categoryId) {
+      return jsonError("Faltan campos: título, qué buscas a cambio y categoría");
     }
     if (!isService && !VALID_CONDITIONS.includes(condition as ListingCondition)) {
       return jsonError("Indica el estado del artículo (de 1 a 5 estrellas)");
@@ -166,7 +166,7 @@ export async function POST(request: Request) {
     const listing = await prisma.listing.create({
       data: {
         title,
-        description,
+        description: description?.trim() ?? "",
         wantedExchange,
         country,
         cityName: cleanCity,

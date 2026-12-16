@@ -46,7 +46,6 @@ test.describe("Publicaciones", () => {
   test.describe("campos obligatorios", () => {
     const invalid: [string, Partial<ListingInput>][] = [
       ["sin título", { title: "" }],
-      ["sin descripción", { description: " " }],
       ["sin qué busca a cambio", { wantedExchange: "" }],
       ["sin categoría", { categoryId: undefined }],
       ["objeto sin estado", { condition: undefined }],

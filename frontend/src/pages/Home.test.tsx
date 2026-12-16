@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FEATURED_COUNT, Home } from "@/pages/Home";
@@ -25,19 +25,19 @@ const renderHome = () =>
 describe("Home", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("pide las 15 publicaciones más recientes", async () => {
-    const fetchMock = mockListings(15, 40);
+  it("pide las 20 publicaciones más recientes", async () => {
+    const fetchMock = mockListings(20, 40);
     renderHome();
     await screen.findByText("Artículo 0");
-    expect(FEATURED_COUNT).toBe(15);
-    expect(fetchMock).toHaveBeenCalledWith("/api/listings?page=1&pageSize=15", expect.anything());
+    expect(FEATURED_COUNT).toBe(20);
+    expect(fetchMock).toHaveBeenCalledWith("/api/listings?page=1&pageSize=20", expect.anything());
   });
 
-  it("muestra las 15 destacadas y el contador total de publicaciones", async () => {
-    mockListings(15, 12345);
+  it("muestra las 20 destacadas y el contador total de publicaciones", async () => {
+    mockListings(20, 12345);
     renderHome();
-    expect(await screen.findByText("Artículo 14")).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: /Artículo \d+/ })).toHaveLength(15);
+    expect(await screen.findByText("Artículo 19")).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /Artículo \d+/ })).toHaveLength(20);
     expect(screen.getByText("publicaciones disponibles")).toBeInTheDocument();
     expect(screen.getByLabelText("12.345")).toBeInTheDocument();
   });
@@ -46,5 +46,23 @@ describe("Home", () => {
     mockListings(1, 1);
     renderHome();
     expect(await screen.findByText("publicación disponible")).toBeInTheDocument();
+  });
+
+  it("con más de 20 publicaciones muestra el paginador y pide la página elegida", async () => {
+    const fetchMock = mockListings(20, 45);
+    renderHome();
+    const nav = await screen.findByRole("navigation", { name: "Paginación de publicaciones" });
+    expect(nav).toHaveTextContent("Página 1 de 3");
+    fireEvent.click(screen.getByRole("button", { name: "Página 2" }));
+    await vi.waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith("/api/listings?page=2&pageSize=20", expect.anything())
+    );
+  });
+
+  it("con 20 o menos no muestra paginador", async () => {
+    mockListings(20, 20);
+    renderHome();
+    await screen.findByText("Artículo 0");
+    expect(screen.queryByRole("navigation", { name: "Paginación de publicaciones" })).not.toBeInTheDocument();
   });
 });

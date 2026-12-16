@@ -15,6 +15,34 @@ import { prepareImage } from "@/lib/prepareImage";
 import { useCities } from "@/lib/useCities";
 import type { Category, Listing, ListingCondition, ListingType } from "@/types";
 
+type Field = "title" | "wanted" | "category" | "condition" | "duration" | "country" | "city" | "photo" | "pointsValue";
+type FieldErrors = Partial<Record<Field, string>>;
+
+/** Asterisco de campo obligatorio (el texto lo explica la leyenda del formulario). */
+function Req() {
+  return (
+    <span className="ml-0.5 text-red-400" aria-hidden>
+      *
+    </span>
+  );
+}
+
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={id} role="alert" className="mt-1 text-xs text-red-400">
+      {message}
+    </p>
+  );
+}
+
+/** Atributos de accesibilidad para un campo con posible error. */
+function invalidProps(field: Field, errors: FieldErrors) {
+  return errors[field]
+    ? { "aria-invalid": true as const, "aria-describedby": `${field}-error` }
+    : {};
+}
+
 /**
  * Formulario de publicación. En /publicar crea una nueva; en /editar/:id
  * carga la publicación propia y guarda los cambios (la foto es opcional:
@@ -52,7 +80,18 @@ export function CreateListing() {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
   }, [previewUrl]);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [loading, setLoading] = useState(false);
+
+  /** Borra el mensaje de un campo en cuanto el usuario lo corrige. */
+  function clearError(field: Field) {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
 
   useEffect(() => {
     api.get<Category[]>("/categories").then(setCategories);
@@ -105,30 +144,28 @@ export function CreateListing() {
     e.preventDefault();
     setError(null);
 
-    // Mínimo obligatorio: título, descripción, qué buscas a cambio, categoría,
-    // estado (objetos), país, ciudad y una foto.
-    if (!categoryId) {
-      setError("Elige una categoría");
-      return;
+    // Obligatorios: título, qué buscas a cambio, categoría, estado (objetos) o
+    // duración (servicios), país, ciudad y una foto. La descripción es opcional.
+    const errors: FieldErrors = {};
+    if (!title.trim()) errors.title = "Escribe un título";
+    if (!wantedExchange.trim()) errors.wanted = "Cuéntanos qué buscas a cambio";
+    if (!categoryId) errors.category = "Elige una categoría";
+    if (listingType === "ITEM" && !condition) errors.condition = "Indica el estado del artículo con las estrellas";
+    if (listingType === "SERVICE" && (!durationMinutes || durationMinutes <= 0)) {
+      errors.duration = "Indica la duración en minutos";
     }
-    if (listingType === "ITEM" && !condition) {
-      setError("Indica el estado del artículo con las estrellas");
-      return;
-    }
-    if (!country) {
-      setError("Selecciona el país");
-      return;
-    }
-    if (cityName.trim().length < 2) {
-      setError("Escribe la ciudad");
-      return;
-    }
-    if (!photo && !currentPhotoUrl) {
-      setError("Agrega una foto del artículo o servicio");
-      return;
-    }
+    if (!country) errors.country = "Selecciona el país";
+    if (cityName.trim().length < 2) errors.city = "Escribe la ciudad (mínimo 2 letras)";
+    if (!photo && !currentPhotoUrl) errors.photo = "Agrega una foto del artículo o servicio";
     if (needsPointsValue && (!pointsValue || Number(pointsValue) <= 0)) {
-      setError("Indica un valor en puntos mayor a 0 para aceptar canje con puntos");
+      errors.pointsValue = "Indica un valor en puntos mayor a 0 para aceptar canje con puntos";
+    }
+    setFieldErrors(errors);
+    const firstInvalid = Object.keys(errors)[0] as Field | undefined;
+    if (firstInvalid) {
+      setError("Revisa los campos marcados en rojo");
+      // Los ids de los campos coinciden con su nombre.
+      document.getElementById(firstInvalid)?.focus?.();
       return;
     }
 
@@ -143,8 +180,8 @@ export function CreateListing() {
       }
 
       const fields = {
-        title,
-        description,
+        title: title.trim(),
+        description: description.trim(),
         wantedExchange,
         country,
         cityName: cityName.trim(),
@@ -182,8 +219,12 @@ export function CreateListing() {
       className="mx-auto max-w-xl px-4 py-10"
     >
       <h1 className="text-2xl font-semibold text-white">{isEditing ? "Editar publicación" : "Nueva publicación"}</h1>
+      <p className="mt-1 text-sm text-neutral-400" data-testid="required-legend">
+        Los campos marcados con <span className="text-red-400">*</span> son obligatorios.
+      </p>
       <form
         onSubmit={handleSubmit}
+        noValidate
         className="mt-6 space-y-4 rounded-2xl border border-white/10 bg-ink-800/60 p-6 backdrop-blur-sm"
       >
         <div hidden={isEditing}>
@@ -209,36 +250,61 @@ export function CreateListing() {
         </div>
 
         <div>
-          <Label htmlFor="title">Título</Label>
-          <Input id="title" required value={title} onChange={(e) => setTitle(e.target.value)} />
-        </div>
-        <div>
-          <Label htmlFor="description">Descripción</Label>
-          <Textarea
-            id="description"
+          <Label htmlFor="title">
+            Título
+            <Req />
+          </Label>
+          <Input
+            id="title"
             required
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            value={title}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              clearError("title");
+            }}
+            {...invalidProps("title", fieldErrors)}
           />
+          <FieldError id="title-error" message={fieldErrors.title} />
         </div>
         <div>
-          <Label htmlFor="wanted">Qué busco a cambio</Label>
+          <Label htmlFor="description">
+            Descripción <span className="font-normal text-neutral-500">(opcional)</span>
+          </Label>
+          <Textarea id="description" value={description} onChange={(e) => setDescription(e.target.value)} />
+        </div>
+        <div>
+          <Label htmlFor="wanted">
+            Qué busco a cambio
+            <Req />
+          </Label>
           <Textarea
             id="wanted"
             required
             value={wantedExchange}
-            onChange={(e) => setWantedExchange(e.target.value)}
+            onChange={(e) => {
+              setWantedExchange(e.target.value);
+              clearError("wanted");
+            }}
+            {...invalidProps("wanted", fieldErrors)}
           />
+          <FieldError id="wanted-error" message={fieldErrors.wanted} />
         </div>
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <Label htmlFor="category">Categoría</Label>
+            <Label htmlFor="category">
+              Categoría
+              <Req />
+            </Label>
             <Select
               id="category"
               required
               value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
+              onChange={(e) => {
+                setCategoryId(e.target.value);
+                clearError("category");
+              }}
+              {...invalidProps("category", fieldErrors)}
             >
               <option value="" disabled>
                 Elige una categoría
@@ -249,15 +315,30 @@ export function CreateListing() {
                 </option>
               ))}
             </Select>
+            <FieldError id="category-error" message={fieldErrors.category} />
           </div>
           {listingType === "ITEM" ? (
             <div>
-              <Label htmlFor="condition">Estado</Label>
-              <StarRatingInput id="condition" value={condition} onChange={setCondition} />
+              <Label htmlFor="condition">
+                Estado
+                <Req />
+              </Label>
+              <StarRatingInput
+                id="condition"
+                value={condition}
+                onChange={(c) => {
+                  setCondition(c);
+                  clearError("condition");
+                }}
+              />
+              <FieldError id="condition-error" message={fieldErrors.condition} />
             </div>
           ) : (
             <div>
-              <Label htmlFor="duration">Duración (minutos)</Label>
+              <Label htmlFor="duration">
+                Duración (minutos)
+                <Req />
+              </Label>
               <Input
                 id="duration"
                 type="number"
@@ -265,22 +346,34 @@ export function CreateListing() {
                 step={15}
                 required
                 value={durationMinutes}
-                onChange={(e) => setDurationMinutes(Number(e.target.value))}
+                onChange={(e) => {
+                  setDurationMinutes(Number(e.target.value));
+                  clearError("duration");
+                }}
+                {...invalidProps("duration", fieldErrors)}
               />
+              <FieldError id="duration-error" message={fieldErrors.duration} />
             </div>
           )}
         </div>
 
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <Label htmlFor="country">País</Label>
+            <Label htmlFor="country">
+              País
+              <Req />
+            </Label>
             <div className="relative">
               <Select
                 id="country"
                 required
                 value={country}
-                onChange={(e) => setCountry(e.target.value)}
+                onChange={(e) => {
+                  setCountry(e.target.value);
+                  clearError("country");
+                }}
                 className={country ? "pl-10" : undefined}
+                {...invalidProps("country", fieldErrors)}
               >
                 <option value="" disabled>
                   Selecciona un país
@@ -298,9 +391,13 @@ export function CreateListing() {
                 />
               )}
             </div>
+            <FieldError id="country-error" message={fieldErrors.country} />
           </div>
           <div>
-            <Label htmlFor="city">Ciudad</Label>
+            <Label htmlFor="city">
+              Ciudad
+              <Req />
+            </Label>
             <Input
               id="city"
               required
@@ -310,8 +407,13 @@ export function CreateListing() {
               list="city-suggestions"
               autoComplete="address-level2"
               value={cityName}
-              onChange={(e) => setCityName(e.target.value)}
+              onChange={(e) => {
+                setCityName(e.target.value);
+                clearError("city");
+              }}
+              {...invalidProps("city", fieldErrors)}
             />
+            <FieldError id="city-error" message={fieldErrors.city} />
             <datalist id="city-suggestions">
               {citySuggestions.map((name) => (
                 <option key={name} value={name} />
@@ -342,21 +444,36 @@ export function CreateListing() {
           </div>
           {needsPointsValue && (
             <div className="mt-3">
-              <Label htmlFor="pointsValue">Valor estimado en puntos</Label>
+              <Label htmlFor="pointsValue">
+                Valor estimado en puntos
+                <Req />
+              </Label>
               <Input
                 id="pointsValue"
                 type="number"
                 min={1}
                 value={pointsValue}
-                onChange={(e) => setPointsValue(e.target.value === "" ? "" : Number(e.target.value))}
+                onChange={(e) => {
+                  setPointsValue(e.target.value === "" ? "" : Number(e.target.value));
+                  clearError("pointsValue");
+                }}
+                {...invalidProps("pointsValue", fieldErrors)}
               />
+              <FieldError id="pointsValue-error" message={fieldErrors.pointsValue} />
             </div>
           )}
         </div>
 
         <div>
           <Label htmlFor="photo">
-            {isEditing ? "Foto (elige otra solo si quieres cambiarla)" : "Foto (obligatoria, solo una)"}
+            {isEditing ? (
+              "Foto (elige otra solo si quieres cambiarla)"
+            ) : (
+              <>
+                Foto (solo una)
+                <Req />
+              </>
+            )}
           </Label>
           <div className="flex items-center gap-4">
             {previewUrl ? (
@@ -376,7 +493,11 @@ export function CreateListing() {
               id="photo"
               type="file"
               accept="image/*"
-              onChange={handlePhotoChange}
+              onChange={(e) => {
+                clearError("photo");
+                void handlePhotoChange(e);
+              }}
+              {...invalidProps("photo", fieldErrors)}
               className="block w-full text-sm text-neutral-400 file:mr-3 file:rounded-full file:border-0 file:bg-brand-400 file:px-4 file:py-2 file:text-sm file:font-medium file:text-ink-950 hover:file:bg-brand-300"
             />
           </div>
@@ -386,6 +507,7 @@ export function CreateListing() {
               : "JPG, PNG o WEBP. Si pesa más de 2MB la reducimos automáticamente."}
           </p>
           {fileError && <p className="mt-1 text-sm text-red-400">{fileError}</p>}
+          <FieldError id="photo-error" message={fieldErrors.photo} />
         </div>
 
         {error && <p className="text-sm text-red-400">{error}</p>}

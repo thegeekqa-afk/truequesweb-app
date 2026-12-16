@@ -34,9 +34,10 @@ export class TruequesApi {
 
   // ---- flujos de alto nivel ----
 
-  async register(name?: string): Promise<Session & { password: string }> {
+  /** Registra un usuario nuevo; con cityId queda registrado en esa ciudad (y su país). */
+  async register(name?: string, { cityId }: { cityId?: string } = {}): Promise<Session & { password: string }> {
     const data = newUserData(name);
-    const res = await this.post("/auth/register", data);
+    const res = await this.post("/auth/register", { ...data, cityId });
     await expectStatus(res, 200);
     return { ...(await res.json()), password: data.password };
   }
@@ -49,6 +50,17 @@ export class TruequesApi {
     const res = await this.upload(session, { name: "foto.png", mimeType: "image/png", buffer: solidPng() });
     await expectStatus(res, 201);
     return (await res.json()).url;
+  }
+
+  /** Id de una ciudad conocida (las de referencia, con coordenadas). */
+  async cityId(country: string, name: string): Promise<string> {
+    const res = await this.get("/cities");
+    await expectStatus(res, 200);
+    const found = ((await res.json()) as { id: string; country: string; name: string }[]).find(
+      (c) => c.country === country && c.name === name
+    );
+    expect(found, `ciudad ${name}, ${country}`).toBeTruthy();
+    return found!.id;
   }
 
   async categories(): Promise<Category[]> {

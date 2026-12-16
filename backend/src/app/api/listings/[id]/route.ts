@@ -91,7 +91,6 @@ export async function PUT(request: Request, { params }: Params) {
     };
 
     if (title !== undefined && blank(title)) return jsonError("El título no puede quedar vacío");
-    if (description !== undefined && blank(description)) return jsonError("La descripción no puede quedar vacía");
     if (wantedExchange !== undefined && blank(wantedExchange)) {
       return jsonError("Indica qué buscas a cambio");
     }

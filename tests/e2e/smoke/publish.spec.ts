@@ -38,8 +38,38 @@ test.describe("Publicar", { tag: "@smoke" }, () => {
     await create.goto();
     await create.fill(form(), { withPhoto: false });
     await create.submit.click();
-    await expect(create.error).toHaveText("Agrega una foto del artículo o servicio");
+    await expect(create.fieldErrors).toHaveText(["Agrega una foto del artículo o servicio"]);
+    await expect(create.error).toHaveText("Revisa los campos marcados en rojo");
     await expect(page).toHaveURL(/\/publicar$/);
+  });
+
+  test("marca los campos obligatorios y dice qué falta en cada uno", async ({ page }) => {
+    const create = new CreateListingPage(page);
+    await create.goto();
+    await expect(page.getByTestId("required-legend")).toHaveText("Los campos marcados con * son obligatorios.");
+    await create.submit.click();
+    await expect(create.fieldErrors).toHaveText([
+      "Escribe un título",
+      "Cuéntanos qué buscas a cambio",
+      "Elige una categoría",
+      "Indica el estado del artículo con las estrellas",
+      "Selecciona el país",
+      "Escribe la ciudad (mínimo 2 letras)",
+      "Agrega una foto del artículo o servicio",
+    ]);
+    await expect(page.getByLabel(/^Título/)).toBeFocused();
+    await expect(page).toHaveURL(/\/publicar$/);
+  });
+
+  test("la descripción se puede dejar vacía", async ({ page }) => {
+    const create = new CreateListingPage(page);
+    await create.goto();
+    const data = { ...form(), description: undefined };
+    await create.fill(data);
+    await create.submit.click();
+    await expect(page).toHaveURL(/\/catalogo\/[a-z0-9]+$/);
+    await expect(page.getByRole("heading", { level: 1, name: data.title })).toBeVisible();
+    await expect(page.getByText("Sin descripción.")).toBeVisible();
   });
 
   test("el desplegable de país tiene los 21 países de habla hispana", async ({ page }) => {

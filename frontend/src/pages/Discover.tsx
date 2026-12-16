@@ -8,10 +8,13 @@ import { ListingImage } from "@/components/ListingImage";
 import { MatchCelebration, type CelebrationMatch } from "@/components/MatchCelebration";
 import { ConditionStars } from "@/components/StarRating";
 import { api } from "@/lib/apiClient";
+import { useAuth } from "@/lib/authContext";
 import { listingPlace } from "@/lib/utils";
 import type { LikeResponse, Listing } from "@/types";
 
 export function Discover() {
+  const { user } = useAuth();
+  const country = user?.city?.country;
   const [deck, setDeck] = useState<Listing[]>([]);
   const [loading, setLoading] = useState(true);
   const [matchToast, setMatchToast] = useState<string | null>(null);
@@ -59,6 +62,15 @@ export function Discover() {
       <h1 className="text-2xl font-semibold text-white">Descubrir</h1>
       <p className="mt-1 text-center text-neutral-400">
         Desliza o usa los botones. Si ambos se dan "me gusta" mutuo, se abre el chat.
+      </p>
+      <p className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-xs text-neutral-300" data-testid="discover-country">
+        {country ? (
+          <>
+            <CountryFlag country={country} /> Publicaciones de {country}
+          </>
+        ) : (
+          <>Publicaciones de todos los países (no tienes ciudad registrada)</>
+        )}
       </p>
 
       <AnimatePresence>

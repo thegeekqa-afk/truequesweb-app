@@ -96,6 +96,12 @@ export function OfferCard({
             ) : (
               <>
                 Pediste <span className="text-brand-200">{offer.listing.title}</span>
+                {offer.listing.owner && (
+                  <>
+                    {" "}
+                    a <span data-testid="offer-owner">{offer.listing.owner.name}</span>
+                  </>
+                )}
               </>
             )}
           </p>

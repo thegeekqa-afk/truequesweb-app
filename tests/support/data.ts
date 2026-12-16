@@ -14,7 +14,7 @@ export function newUserData(name = "Tester") {
 
 export type ListingInput = {
   title: string;
-  description: string;
+  description?: string;
   wantedExchange: string;
   categoryId: string;
   condition?: string;

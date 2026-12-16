@@ -1,15 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, useMotionTemplate, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { ArrowRight, Package, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ListingCard } from "@/components/ListingCard";
 import { AnimatedCount } from "@/components/AnimatedCount";
+import { PAGE_SIZE, Pagination } from "@/components/Pagination";
 import { api } from "@/lib/apiClient";
 import type { ListingsResponse } from "@/types";
 
-/** Cantidad de publicaciones recientes que muestra la portada. */
-export const FEATURED_COUNT = 15;
+/** Publicaciones por página en la portada; con más aparece el paginador. */
+export const FEATURED_COUNT = PAGE_SIZE;
 
 const container = {
   hidden: {},
@@ -22,6 +23,8 @@ const item = {
 
 export function Home() {
   const [featured, setFeatured] = useState<ListingsResponse | null>(null);
+  const [page, setPage] = useState(1);
+  const sectionRef = useRef<HTMLElement>(null);
 
   // Al bajar, el título del hero se encoge (hasta 55%) para darle
   // protagonismo al catálogo.
@@ -32,10 +35,15 @@ export function Home() {
 
   useEffect(() => {
     api
-      .get<ListingsResponse>(`/listings?page=1&pageSize=${FEATURED_COUNT}`)
+      .get<ListingsResponse>(`/listings?page=${page}&pageSize=${FEATURED_COUNT}`)
       .then(setFeatured)
       .catch(() => {});
-  }, []);
+  }, [page]);
+
+  function goToPage(next: number) {
+    setPage(next);
+    sectionRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }
 
   return (
     <div>
@@ -110,11 +118,11 @@ export function Home() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 pb-16 pt-2">
+      <section ref={sectionRef} className="mx-auto max-w-6xl scroll-mt-20 px-4 pb-16 pt-2">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-2">
           <div>
             <h2 className="text-2xl font-semibold text-white">Publicaciones destacadas</h2>
-            <p className="text-sm text-neutral-400">Las {FEATURED_COUNT} más recientes</p>
+            <p className="text-sm text-neutral-400">Las más recientes primero</p>
           </div>
           <Link
             to="/catalogo"
@@ -125,6 +133,7 @@ export function Home() {
           </Link>
         </div>
         <motion.div
+          key={page}
           variants={container}
           initial="hidden"
           animate="show"
@@ -136,6 +145,15 @@ export function Home() {
             </motion.div>
           ))}
         </motion.div>
+        {featured && (
+          <Pagination
+            page={page}
+            total={featured.total}
+            pageSize={FEATURED_COUNT}
+            onChange={goToPage}
+            label="Paginación de publicaciones"
+          />
+        )}
       </section>
     </div>
   );

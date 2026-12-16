@@ -50,6 +50,14 @@ describe("PUT /api/listings/:id (editar desde el perfil)", () => {
     });
   });
 
+  it("permite dejar la descripción vacía", async () => {
+    const res = await put({ description: "   " });
+    expect(res.status).toBe(200);
+    expect(prismaMock.listing.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ description: "" }) })
+    );
+  });
+
   it("no toca la foto si no se envía", async () => {
     await put({ title: "Otro título" });
     expect(prismaMock.listingImage.deleteMany).not.toHaveBeenCalled();
@@ -57,7 +65,6 @@ describe("PUT /api/listings/:id (editar desde el perfil)", () => {
 
   it.each([
     [{ title: "   " }, "título"],
-    [{ description: "" }, "descripción"],
     [{ wantedExchange: " " }, "a cambio"],
     [{ condition: "ROTO" }, "Estado"],
     [{ status: "TRADED" }, "activar o pausar"],
