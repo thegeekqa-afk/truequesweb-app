@@ -108,6 +108,9 @@ hPanel → **Seguridad → SSL**: activa el certificado gratuito para `truequesw
   mostrando la app, no un 404 — confirma que el catch-all está sirviendo bien el SPA.
 - Registro/login funcionan.
 - Crear una publicación con foto: debe cargar desde `https://truequesweb.geekqa.net/uploads/...`.
+  Las fotos se guardan fuera del deploy, en `~/truequesweb-uploads` del servidor (o en
+  `UPLOADS_DIR` si la defines), para que sobrevivan a cada redeploy; las sirve la ruta
+  `backend/src/app/uploads/[...path]`. Haz backup de esa carpeta junto con la base.
 - Cada build corre `db:seed:prod` (vía `migrate-and-seed.js`) — solo siembra
   ciudades/categorías (idempotente), nunca crea cuentas. Si quieres datos de ejemplo
   (usuario y publicaciones demo) en este entorno, corre `npm run db:seed` una sola
