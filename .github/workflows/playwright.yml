@@ -67,7 +67,7 @@ jobs:
 
       - name: Base de datos (migraciones + datos de referencia)
         run: |
-          node backend/scripts/generate-prisma-client.js
+          npm run db:generate -w backend
           npm run db:migrate:deploy -w backend
           npm run db:seed:prod -w backend
 

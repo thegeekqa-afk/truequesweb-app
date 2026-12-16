@@ -112,7 +112,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Generar cliente de Prisma
-        run: node backend/scripts/generate-prisma-client.js
+        run: npm run db:generate -w backend
       - name: Typecheck
         run: npm run typecheck -w backend
       - name: Vitest + cobertura
